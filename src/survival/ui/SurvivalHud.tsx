@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Crosshair,
   Flag,
@@ -46,10 +47,10 @@ function formatClock(sec: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-const SKILL_RARITY_PILL_CLASS: Record<'common' | 'rare' | 'epic', string> = {
-  common: 'border-white/15 bg-[#0a101d] text-slate-200',
-  rare: 'border-cyan-400/55 bg-cyan-950/75 text-cyan-100',
-  epic: 'border-amber-400/75 bg-gradient-to-r from-amber-950/75 to-fuchsia-950/75 text-amber-100',
+const SKILL_RARITY_BORDER_CLASS: Record<'common' | 'rare' | 'epic', string> = {
+  common: 'border-white/20 bg-[#090e1a]/82',
+  rare: 'border-cyan-400/60 bg-cyan-950/75',
+  epic: 'border-amber-400/80 bg-gradient-to-b from-amber-950/80 to-fuchsia-950/80',
 };
 
 const SKILL_RARITY_LABEL: Record<'common' | 'rare' | 'epic', string> = {
@@ -59,9 +60,9 @@ const SKILL_RARITY_LABEL: Record<'common' | 'rare' | 'epic', string> = {
 };
 
 /**
- * Non-blocking 2D gameplay HUD overlay for PAWS Survival.
- * Leaves the top-right quadrant below 72px clear for the 136x136 Canvas Minimap
- * and enables pointer events exclusively on interactive utility buttons.
+ * Low-profile, edge-hugging 2D gameplay HUD overlay for PAWS Survival.
+ * Keeps the central combat arena unobstructed, reserves top-right below 72px
+ * for the 136x136 Canvas Minimap, and collapses alerts into a single priority slot.
  */
 export function SurvivalHud({
   hud,
@@ -72,6 +73,8 @@ export function SurvivalHud({
   onPause,
   touchControlsActive = false,
 }: SurvivalHudProps) {
+  const [skillDetailsOpen, setSkillDetailsOpen] = useState(false);
+
   const xpRatio = Math.max(
     0,
     Math.min(1, hud.teamXp / Math.max(1, hud.xpToNext)),
@@ -152,7 +155,7 @@ export function SurvivalHud({
       bannerTimerRef.current = window.setTimeout(() => {
         bannerTimerRef.current = null;
         setScenarioBanner(null);
-      }, 3400);
+      }, 2600);
     };
 
     const prev = prevStateRef.current;
@@ -165,29 +168,21 @@ export function SurvivalHud({
       prev.sandstorm = hud.sandstormActive;
       prev.activeBossName = bossName;
       if (hud.elapsedSec < 5) {
-        showBanner(
-          activeChapter.title,
-          mapMeta.scenario.headline,
-          'chapter',
-        );
+        showBanner(activeChapter.title, activeChapter.enemyHint, 'chapter');
       }
       return;
     }
 
     if (bossName && bossName !== prev.activeBossName) {
       showBanner(
-        hud.activeBoss?.isFinalBoss ? 'BOSS CUỐI XUẤT HIỆN!' : 'BOSS XUẤT HIỆN!',
-        `${bossName} — ${hud.activeBoss?.isFinalBoss ? 'Tiêu diệt để chiến thắng!' : 'Hạ gục để mở Rương Hiếm!'}`,
+        hud.activeBoss?.isFinalBoss ? 'BOSS CUỐI XUẤT HIỆN' : 'BOSS XUẤT HIỆN',
+        bossName,
         'boss',
       );
     } else if (hud.sandstormActive && !prev.sandstorm) {
-      showBanner(
-        'BÃO CÁT NGỌT THỔI QUA!',
-        'Gió đẩy lùi nhẹ · Hòm tiếp tế xuất hiện gấp đôi!',
-        'event',
-      );
+      showBanner('Bão Cát Ngọt', 'Hòm tiếp tế xuất hiện ×2', 'event');
     } else if (currentChapterIdx > prev.chapterIdx) {
-      showBanner(activeChapter.title, activeChapter.summary, 'chapter');
+      showBanner(activeChapter.title, activeChapter.enemyHint, 'chapter');
     }
 
     prev.chapterIdx = currentChapterIdx;
@@ -201,8 +196,7 @@ export function SurvivalHud({
     hud.activeBoss?.isFinalBoss,
     currentChapterIdx,
     activeChapter.title,
-    activeChapter.summary,
-    mapMeta.scenario.headline,
+    activeChapter.enemyHint,
   ]);
 
   useEffect(() => {
@@ -212,61 +206,6 @@ export function SurvivalHud({
       }
     };
   }, []);
-
-  const campaignNodes = !isEndlessHighlight
-    ? [
-        {
-          id: 'ch1',
-          label: 'Ch.1',
-          done: hud.bossesSlain >= 1 || (hud.bossesSlain === 0 && Boolean(hud.activeBoss)),
-          active: hud.bossesSlain === 0 && !hud.activeBoss,
-          isBoss: false,
-        },
-        {
-          id: 'b1',
-          label: 'B1',
-          done: hud.bossesSlain >= 1,
-          active: hud.bossesSlain === 0 && Boolean(hud.activeBoss),
-          isBoss: true,
-        },
-        {
-          id: 'ch2',
-          label: 'Ch.2',
-          done: hud.bossesSlain >= 2 || (hud.bossesSlain === 1 && Boolean(hud.activeBoss)),
-          active: hud.bossesSlain === 1 && !hud.activeBoss,
-          isBoss: false,
-        },
-        {
-          id: 'b2',
-          label: 'B2',
-          done: hud.bossesSlain >= 2,
-          active: hud.bossesSlain === 1 && Boolean(hud.activeBoss),
-          isBoss: true,
-        },
-        {
-          id: 'ch3',
-          label: 'Ch.3',
-          done: hud.bossesSlain >= 3 || (hud.bossesSlain === 2 && Boolean(hud.activeBoss)),
-          active: hud.bossesSlain === 2 && !hud.activeBoss,
-          isBoss: false,
-        },
-        {
-          id: 'b3',
-          label: 'Boss Cuối',
-          done: hud.bossesSlain >= 3,
-          active: Boolean(hud.activeBoss?.isFinalBoss),
-          isBoss: true,
-        },
-      ]
-    : [];
-
-  const missionHint = hud.activeBoss
-    ? hud.activeBoss.isFinalBoss
-      ? `Mục tiêu: Hạ ${hud.activeBoss.name} để chiến thắng màn chơi!`
-      : `Mục tiêu: Hạ ${hud.activeBoss.name} nhận Rương Hiếm!`
-    : isEndlessHighlight
-      ? `Đấu Trường Vô Cực · Đã hạ ${hud.bossesSlain} Boss · Độ khó leo thang liên tục`
-      : `${activeChapter.title} · ${activeChapter.enemyHint}`;
 
   const bossHpPct = hud.activeBoss
     ? Math.max(
@@ -278,9 +217,23 @@ export function SurvivalHud({
       )
     : 0;
 
+  const liveAnnouncement =
+    hud.bossWarningSec > 0
+      ? `Cảnh báo Boss ${hud.bossWarningName ?? 'Boss'} sắp xuất hiện`
+      : scenarioBanner
+        ? `${scenarioBanner.title}: ${scenarioBanner.subtitle}`
+        : hud.sandstormActive
+          ? 'Bão cát ngọt đang thổi qua, hòm tiếp tế nhân đôi'
+          : '';
+
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between select-none">
-      {/* Top Full-Width XP Bar */}
+      {/* Persistent Screen-Reader Live Region (mounted on initial load) */}
+      <div role="status" aria-live="polite" className="sr-only">
+        {liveAnnouncement}
+      </div>
+
+      {/* Slim Top Full-Width XP Bar */}
       <div className="fixed inset-x-0 top-0 z-30">
         <div
           role="progressbar"
@@ -288,257 +241,256 @@ export function SurvivalHud({
           aria-valuemin={0}
           aria-valuemax={Math.max(1, hud.xpToNext)}
           aria-valuenow={Math.max(0, Math.round(hud.teamXp))}
-          className="relative h-2.5 w-full overflow-hidden bg-[#070b14]/90 shadow-md"
+          className="relative h-1.5 w-full overflow-clip bg-[#070b14]/85"
         >
           <div
-            className="h-full bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 shadow-[0_0_14px_rgba(45,212,191,0.85)] transition-[width] duration-150 motion-reduce:transition-none"
+            className="h-full bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 shadow-[0_0_10px_rgba(45,212,191,0.75)] transition-[width] duration-150 motion-reduce:transition-none"
             style={{ width: `${xpPct}%` }}
           />
         </div>
       </div>
 
-      {/* Top Row: Utilities (Left) + Match Info Pill (Center) + Clear Top-Right Minimap Zone */}
-      <div className="safe-top-bar flex flex-col gap-2 pt-4">
-        <header className="grid grid-cols-1 items-start gap-2 md:grid-cols-[1fr_auto_1fr]">
-          {/* Top-Left Utility Buttons */}
-          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 justify-self-start">
-            <button
-              type="button"
-              onClick={(e) => {
-                if (e.detail > 0) e.currentTarget.blur();
-                onPause();
-              }}
-              aria-label="Tạm dừng"
-              className={`btn-tactile-wood inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-amber-400/35 px-3 py-1.5 text-xs font-black text-amber-100 shadow-md ${FOCUS_RING_CLASS}`}
-            >
-              <Pause aria-hidden="true" className="h-3.5 w-3.5 text-amber-300" />
-              <span className="hidden sm:inline">Tạm dừng</span>
-            </button>
+      {/* Top Zone: Utilities + Unified Match/Stage Pill + Single Priority Alert Slot */}
+      <div className="safe-top-bar flex flex-col gap-1.5 pt-2.5">
+        <header className="grid grid-cols-1 items-start gap-1.5 md:grid-cols-[1fr_auto_1fr]">
+          {/* Top-Left Utility Buttons + Compact Squad Strip */}
+          <div className="flex flex-col items-start gap-1.5 justify-self-start">
+            <div className="pointer-events-auto flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  onPause();
+                }}
+                aria-label="Tạm dừng"
+                className={`btn-tactile-wood inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-xl border border-amber-400/35 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-md ${FOCUS_RING_CLASS}`}
+              >
+                <Pause aria-hidden="true" className="h-3.5 w-3.5 text-amber-300" />
+                <span className="hidden lg:inline">Tạm dừng</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={(e) => {
-                if (e.detail > 0) e.currentTarget.blur();
-                onToggleSfx();
-              }}
-              aria-label="Âm thanh SFX"
-              aria-pressed={sfxEnabled}
-              className={`btn-tactile-wood inline-flex min-h-[38px] min-w-[38px] cursor-pointer items-center justify-center rounded-xl border border-white/20 p-2 text-amber-100 shadow-md ${FOCUS_RING_CLASS}`}
-            >
-              {sfxEnabled ? (
-                <Volume2 aria-hidden="true" className="h-4 w-4 text-cyan-300" />
-              ) : (
-                <VolumeX aria-hidden="true" className="h-4 w-4 text-slate-400" />
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  onToggleSfx();
+                }}
+                aria-label="Âm thanh SFX"
+                aria-pressed={sfxEnabled}
+                className={`btn-tactile-wood inline-flex min-h-[34px] min-w-[34px] cursor-pointer items-center justify-center rounded-xl border border-white/20 p-1.5 text-amber-100 shadow-md ${FOCUS_RING_CLASS}`}
+              >
+                {sfxEnabled ? (
+                  <Volume2 aria-hidden="true" className="h-3.5 w-3.5 text-cyan-300" />
+                ) : (
+                  <VolumeX aria-hidden="true" className="h-3.5 w-3.5 text-slate-400" />
+                )}
+              </button>
 
-            <button
-              type="button"
-              aria-pressed={autoAim}
-              onClick={(e) => {
-                if (e.detail > 0) e.currentTarget.blur();
-                onToggleAutoAim();
-              }}
-              className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black shadow-md backdrop-blur-md transition-colors motion-reduce:transition-none ${FOCUS_RING_CLASS} ${
-                autoAim
-                  ? 'border-emerald-400/60 bg-emerald-950/85 text-emerald-200 hover:bg-emerald-900/90'
-                  : 'border-amber-400/65 bg-amber-950/85 text-amber-200 hover:bg-amber-900/90'
-              }`}
-            >
-              <Crosshair
-                aria-hidden="true"
-                className={`h-3.5 w-3.5 ${
-                  autoAim ? 'text-emerald-300' : 'text-amber-300'
+              <button
+                type="button"
+                aria-pressed={autoAim}
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  onToggleAutoAim();
+                }}
+                className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-black shadow-md backdrop-blur-sm transition-colors motion-reduce:transition-none ${FOCUS_RING_CLASS} ${
+                  autoAim
+                    ? 'border-emerald-400/55 bg-emerald-950/78 text-emerald-200 hover:bg-emerald-900/85'
+                    : 'border-amber-400/60 bg-amber-950/78 text-amber-200 hover:bg-amber-900/85'
                 }`}
-              />
-              <span>Tự ngắm: {autoAim ? 'BẬT' : 'TẮT'} [Q]</span>
-            </button>
+              >
+                <Crosshair
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 ${
+                    autoAim ? 'text-emerald-300' : 'text-amber-300'
+                  }`}
+                />
+                <span>{autoAim ? 'Tự ngắm [Q]' : 'Thủ công [Q]'}</span>
+              </button>
+            </div>
+
+            {/* Compact Squad Teammates anchored in far top-left (never blocks bottom-left or center) */}
+            {hud.teammates.length > 0 && (
+              <section
+                aria-label="Trạng thái đồng đội"
+                className="flex max-w-[calc(100dvw-11rem)] flex-row flex-wrap gap-1 sm:w-[11.25rem] sm:flex-col [@media(max-height:520px)]:flex-row"
+              >
+                {hud.teammates.map((mate) => {
+                  const mateHpMax = Math.max(1, mate.maxHp);
+                  const mateHpPct = Math.max(
+                    0,
+                    Math.min(100, (mate.hp / mateHpMax) * 100),
+                  );
+                  const revivePct = Math.round(
+                    Math.max(0, Math.min(1, mate.reviveProgress)) * 100,
+                  );
+
+                  return (
+                    <div
+                      key={mate.id}
+                      className={`min-w-[6.75rem] rounded-xl border px-2 py-1 shadow-md backdrop-blur-sm sm:w-full ${
+                        mate.downed
+                          ? 'border-emerald-400/75 bg-emerald-950/82'
+                          : 'border-white/12 bg-[#0b111f]/70'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <AnimalAvatar animal={mate.animal} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="truncate text-[10px] font-black text-white">
+                              {mate.name}
+                            </span>
+                            {mate.downed ? (
+                              <span className="shrink-0 font-mono text-[9px] font-black text-emerald-200 tabular-nums">
+                                CỨU {revivePct}%
+                              </span>
+                            ) : (
+                              <span className="hidden shrink-0 font-mono text-[9px] font-bold text-slate-300 tabular-nums sm:inline">
+                                {Math.max(0, Math.ceil(mate.hp))}
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 h-1 w-full overflow-clip rounded-full bg-black/55">
+                            <div
+                              className={`h-full rounded-full transition-[width] duration-100 motion-reduce:transition-none ${
+                                mate.downed ? 'bg-emerald-300' : 'bg-emerald-400'
+                              }`}
+                              style={{
+                                width: `${mate.downed ? revivePct : mateHpPct}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </section>
+            )}
           </div>
 
-          {/* Top-Center Info Pill */}
-          <div className="flex max-w-[calc(100vw-11rem)] flex-wrap items-center justify-start gap-2 justify-self-start rounded-2xl border border-white/15 bg-[#0d1424]/88 px-3 py-1.5 text-xs font-black text-white shadow-xl backdrop-blur-md md:max-w-none md:justify-center md:justify-self-center">
-            <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/45 bg-emerald-500/20 px-2 py-0.5 font-mono text-[11px] font-black text-emerald-200 tabular-nums">
+          {/* Top-Center Unified Compact Match & Scenario Pill */}
+          <div className="flex max-w-[calc(100dvw-10.5rem)] flex-wrap items-center justify-start gap-1.5 justify-self-start rounded-2xl border border-white/15 bg-[#0b111f]/78 px-2.5 py-1 text-[11px] font-black text-white shadow-lg backdrop-blur-sm md:max-w-none md:justify-center md:justify-self-center">
+            <span className="inline-flex items-center gap-0.5 rounded-md border border-emerald-400/45 bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-black text-emerald-200 tabular-nums">
               <Zap aria-hidden="true" className="h-3 w-3 text-emerald-300" />
               <span>LV.{hud.teamLevel}</span>
             </span>
 
+            {/* Integrated Compact Chapter / Boss Progress Indicator */}
+            {!isEndlessHighlight ? (
+              <span
+                title={`${activeChapter.title} — ${activeChapter.enemyHint}`}
+                className="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-black text-amber-200"
+              >
+                <span>Ch.{Math.min(3, currentChapterIdx + 1)}/3</span>
+                <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+                  {[0, 1, 2].map((bIdx) => {
+                    const slain = hud.bossesSlain > bIdx;
+                    const fighting =
+                      Boolean(hud.activeBoss) && hud.bossesSlain === bIdx;
+                    return (
+                      <span
+                        key={bIdx}
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          slain
+                            ? 'bg-emerald-400'
+                            : fighting
+                              ? 'bg-rose-400'
+                              : 'bg-white/25'
+                        }`}
+                      />
+                    );
+                  })}
+                </span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-0.5 rounded-md border border-amber-300/45 bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                <InfinityIcon aria-hidden="true" className="h-3 w-3" />
+                <span>B.{hud.bossesSlain}</span>
+              </span>
+            )}
+
             <span className="inline-flex items-center gap-1 font-mono text-cyan-200 tabular-nums">
-              <Clock aria-hidden="true" className="h-3.5 w-3.5 text-cyan-300" />
+              <Clock aria-hidden="true" className="h-3 w-3 text-cyan-300" />
               <span className="sr-only">Thời gian: </span>
               <span>{formatClock(hud.elapsedSec)}</span>
             </span>
 
             <span className="text-white/20" aria-hidden="true">
-              |
+              ·
             </span>
 
-            <span
-              className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-mono tabular-nums ${
-                isEndlessHighlight
-                  ? 'border border-amber-300/60 bg-amber-400/20 text-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.25)]'
-                  : 'text-amber-200'
-              }`}
-            >
-              {isEndlessHighlight ? (
-                <InfinityIcon
-                  aria-hidden="true"
-                  className="h-3.5 w-3.5 text-amber-300"
-                />
-              ) : (
-                <Sparkles
-                  aria-hidden="true"
-                  className="h-3.5 w-3.5 text-amber-300"
-                />
-              )}
+            <span className="inline-flex items-center gap-0.5 font-mono text-amber-200 tabular-nums">
+              <Sparkles aria-hidden="true" className="h-3 w-3 text-amber-300" />
               <span className="sr-only">Điểm số: </span>
               <span>{hud.score.toLocaleString('vi-VN')}</span>
             </span>
 
             <span className="text-white/20" aria-hidden="true">
-              |
+              ·
             </span>
 
-            <span className="inline-flex items-center gap-1 font-mono text-rose-200 tabular-nums">
-              <Swords aria-hidden="true" className="h-3.5 w-3.5 text-rose-300" />
+            <span className="inline-flex items-center gap-0.5 font-mono text-rose-200 tabular-nums">
+              <Swords aria-hidden="true" className="h-3 w-3 text-rose-300" />
               <span className="sr-only">Quái đã hạ: </span>
               <span>{hud.totalKills.toLocaleString('vi-VN')}</span>
             </span>
 
-            {hud.activeBoss ? (
+            {hasNextBossCountdown && (
               <>
                 <span className="text-white/20" aria-hidden="true">
-                  |
+                  ·
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-lg border border-rose-400/70 bg-rose-500/25 px-2 py-0.5 text-[11px] font-black text-rose-100">
+                <span className="inline-flex items-center gap-1 rounded-md border border-rose-400/40 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] font-black text-rose-200 tabular-nums">
                   <Skull aria-hidden="true" className="h-3 w-3 text-rose-300" />
-                  <span>
-                    {hud.activeBoss.isFinalBoss ? 'HẠ BOSS CUỐI' : 'ĐANG ĐẤU BOSS'}
-                  </span>
+                  <span>{formatClock(Math.ceil(hud.nextBossInSec))}</span>
                 </span>
               </>
-            ) : (
-              hasNextBossCountdown && (
-                <>
-                  <span className="text-white/20" aria-hidden="true">
-                    |
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-lg border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 font-mono text-[11px] font-black text-rose-200 tabular-nums">
-                    <Skull
-                      aria-hidden="true"
-                      className="h-3 w-3 text-rose-300"
-                    />
-                    <span>Boss sau {formatClock(Math.ceil(hud.nextBossInSec))}</span>
-                  </span>
-                </>
-              )
             )}
           </div>
 
-          {/* Right Spacer keeping top-right clear below top: 72px for the 136x136 Canvas Minimap */}
+          {/* Right Spacer keeping top-right clear below 72px for the 136x136 Canvas Minimap */}
           <div className="hidden md:block" aria-hidden="true" />
         </header>
 
-        {/* Center Alerts: Campaign Scenario Stepper, Chapter Banner, Boss Warning, Boss HP Bar, Sandstorm */}
-        <div className="flex flex-col items-start gap-2 sm:items-center sm:px-40">
-          {/* Compact Scenario Progression Strip */}
-          <div className="hidden max-w-[calc(100vw-11rem)] flex-col items-center gap-1 rounded-2xl border border-white/12 bg-[#0c1322]/82 px-3 py-1.5 shadow-lg backdrop-blur-md sm:flex [@media(max-height:560px)]:hidden">
-            {!isEndlessHighlight ? (
-              <div className="flex items-center gap-1 text-[10px] font-black">
-                {campaignNodes.map((node, idx) => (
-                  <div key={node.id} className="flex items-center gap-1">
-                    {idx > 0 && (
-                      <span
-                        aria-hidden="true"
-                        className={`h-0.5 w-2.5 rounded-full ${
-                          node.done || node.active ? 'bg-amber-400/75' : 'bg-white/15'
-                        }`}
-                      />
-                    )}
-                    <span
-                      className={`inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 ${
-                        node.active
-                          ? node.isBoss
-                            ? 'border-rose-400/80 bg-rose-500/30 text-rose-100 shadow-[0_0_10px_rgba(244,63,94,0.35)]'
-                            : 'border-amber-300/80 bg-amber-400/25 text-amber-100'
-                          : node.done
-                            ? 'border-emerald-400/45 bg-emerald-500/20 text-emerald-200'
-                            : 'border-white/10 bg-white/5 text-slate-400'
-                      }`}
-                    >
-                      {node.done && <Check aria-hidden="true" className="h-2.5 w-2.5" />}
-                      {!node.done && node.isBoss && (
-                        <Skull aria-hidden="true" className="h-2.5 w-2.5" />
-                      )}
-                      <span>{node.label}</span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="flex items-center gap-1.5 text-[10px] font-black text-amber-200">
-                <InfinityIcon aria-hidden="true" className="h-3 w-3 text-amber-300" />
-                <span>{activeChapter.title}</span>
-              </div>
-            )}
-            <p className="max-w-md truncate text-[10px] font-bold text-slate-300">
-              {missionHint}
-            </p>
-          </div>
-
-          {/* Non-blocking Chapter / Event Announcement Toast */}
-          {scenarioBanner && !hud.bossWarningSec && (
-            <div
-              role="status"
-              aria-live="polite"
-              className={`max-w-[calc(100vw-11rem)] rounded-2xl border px-3.5 py-1.5 text-center shadow-xl backdrop-blur-md transition-opacity motion-reduce:transition-none sm:max-w-md ${
-                scenarioBanner.tone === 'boss'
-                  ? 'border-rose-400/75 bg-rose-950/88 text-rose-100'
-                  : scenarioBanner.tone === 'event'
-                    ? 'border-amber-400/75 bg-amber-950/88 text-amber-100'
-                    : 'border-cyan-400/65 bg-[#0c192d]/90 text-cyan-100'
-              }`}
-            >
-              <div className="flex items-center justify-center gap-1.5 text-xs font-black">
-                <Flag aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                <span>{scenarioBanner.title}</span>
-              </div>
-              <p className="mt-0.5 text-[10px] font-bold opacity-90">
-                {scenarioBanner.subtitle}
-              </p>
-            </div>
-          )}
-
-          {hud.bossWarningSec > 0 && (
-            <div className="max-w-[calc(100vw-10.5rem)] animate-pulse rounded-2xl border-2 border-rose-400/80 bg-rose-950/92 px-4 py-2 text-center text-xs font-black text-rose-100 shadow-2xl backdrop-blur-md motion-reduce:animate-none sm:max-w-md sm:text-sm">
-              <span role="status" aria-live="polite" className="sr-only">
-                Cảnh báo Boss {hud.bossWarningName ?? 'Boss'} sắp xuất hiện!
-              </span>
-              <div className="flex items-center justify-center gap-2">
+        {/* Single Priority Alert Slot (max 1 slim strip visible at a time — never stacks into center) */}
+        <div
+          role="region"
+          aria-label="Thông báo trận đấu"
+          className="flex flex-col items-start sm:items-center sm:px-40"
+        >
+          {hud.bossWarningSec > 0 ? (
+            <div className="max-w-[calc(100dvw-10.5rem)] animate-pulse rounded-full border border-rose-400/80 bg-rose-950/88 px-3.5 py-1 text-center text-[11px] font-black text-rose-100 shadow-lg backdrop-blur-sm motion-reduce:animate-none sm:text-xs">
+              <div className="flex items-center justify-center gap-1.5">
                 <AlertTriangle
                   aria-hidden="true"
-                  className="h-4 w-4 shrink-0 text-rose-300"
+                  className="h-3.5 w-3.5 shrink-0 text-rose-300"
                 />
                 <span>
-                  CẢNH BÁO BOSS: {hud.bossWarningName ?? 'Boss'} sau{' '}
-                  {Math.max(1, Math.ceil(hud.bossWarningSec))}s!
+                  BOSS SẮP ĐẾN: {hud.bossWarningName ?? 'Boss'} ({Math.max(1, Math.ceil(hud.bossWarningSec))}s)
                 </span>
               </div>
             </div>
-          )}
-
-          {hud.activeBoss && (
-            <div className="w-[min(calc(100vw-10.5rem),28rem)] rounded-2xl border-2 border-rose-500/65 bg-[#1b0c12]/92 px-3.5 py-2 shadow-2xl backdrop-blur-md sm:w-[min(28rem,calc(100vw-21rem))]">
-              <div className="flex items-center justify-between gap-2 text-xs font-black">
-                <span className="inline-flex items-center gap-1.5 truncate text-rose-100">
+          ) : hud.activeBoss ? (
+            <div className="w-[min(calc(100dvw-10.5rem),22rem)] rounded-xl border border-rose-500/60 bg-[#190b11]/82 px-3 py-1.5 shadow-lg backdrop-blur-sm sm:w-[min(22rem,calc(100dvw-21rem))]">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-black">
+                <span className="inline-flex min-w-0 items-center gap-1 text-rose-100">
                   <Skull
                     aria-hidden="true"
-                    className="h-4 w-4 shrink-0 text-rose-400"
+                    className="h-3.5 w-3.5 shrink-0 text-rose-400"
                   />
                   <span className="truncate">
-                    {hud.activeBoss.name} (Bậc {hud.activeBoss.tier})
+                    {hud.activeBoss.name} (B.{hud.activeBoss.tier})
                   </span>
+                  {hud.sandstormActive && (
+                    <Wind
+                      aria-hidden="true"
+                      className="h-3 w-3 shrink-0 text-amber-300"
+                    />
+                  )}
                 </span>
-                <span className="shrink-0 font-mono text-[11px] text-rose-200 tabular-nums">
+                <span className="shrink-0 font-mono text-[10px] text-rose-200 tabular-nums">
                   {hud.activeBoss.hp.toLocaleString('vi-VN')}/
                   {hud.activeBoss.maxHp.toLocaleString('vi-VN')}
                 </span>
@@ -549,194 +501,108 @@ export function SurvivalHud({
                 aria-valuemin={0}
                 aria-valuemax={Math.max(1, hud.activeBoss.maxHp)}
                 aria-valuenow={Math.max(0, hud.activeBoss.hp)}
-                className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full border border-rose-300/25 bg-black/60"
+                className="mt-1 h-2 w-full overflow-clip rounded-full border border-rose-300/25 bg-black/60"
               >
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-rose-600 via-red-500 to-amber-400 transition-[width] duration-100 motion-reduce:transition-none"
                   style={{ width: `${bossHpPct}%` }}
                 />
               </div>
-              <div className="mt-1 flex items-center justify-center text-[10px] font-black tracking-wide text-amber-200">
-                {hud.activeBoss.isFinalBoss
-                  ? 'Hạ Boss Cuối để chiến thắng màn chơi!'
-                  : 'Hạ Boss để nhận rương kỹ năng Hiếm!'}
-              </div>
             </div>
-          )}
-
-          {hud.sandstormActive && (
+          ) : scenarioBanner ? (
             <div
-              role="status"
-              aria-live="polite"
-              className="inline-flex max-w-[calc(100vw-10.5rem)] items-center gap-1.5 rounded-full border border-amber-400/60 bg-amber-950/90 px-3.5 py-1 text-xs font-black text-amber-200 shadow-lg backdrop-blur-md"
+              className={`inline-flex max-w-[calc(100dvw-10.5rem)] items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black shadow-md backdrop-blur-sm ${
+                scenarioBanner.tone === 'boss'
+                  ? 'border-rose-400/70 bg-rose-950/82 text-rose-100'
+                  : scenarioBanner.tone === 'event'
+                    ? 'border-amber-400/70 bg-amber-950/82 text-amber-100'
+                    : 'border-cyan-400/55 bg-[#0b1628]/82 text-cyan-100'
+              }`}
             >
-              <Wind aria-hidden="true" className="h-3.5 w-3.5 text-amber-300" />
-              <span>Bão cát — Hòm tiếp tế ×2</span>
+              <Flag aria-hidden="true" className="h-3 w-3 shrink-0" />
+              <span className="truncate">
+                {scenarioBanner.title}
+                {scenarioBanner.subtitle ? ` · ${scenarioBanner.subtitle}` : ''}
+              </span>
             </div>
-          )}
+          ) : hud.sandstormActive ? (
+            <div className="inline-flex max-w-[calc(100dvw-10.5rem)] items-center gap-1 rounded-full border border-amber-400/55 bg-amber-950/80 px-3 py-0.5 text-[11px] font-black text-amber-200 shadow-md backdrop-blur-sm">
+              <Wind aria-hidden="true" className="h-3 w-3 text-amber-300" />
+              <span>Bão cát · Hòm ×2</span>
+            </div>
+          ) : null}
         </div>
       </div>
 
-      {/* Bottom & Left Stack: Squad Teammates + Local Player Status Card */}
-      <div className="safe-bottom-bar flex flex-col items-start gap-2 sm:gap-2.5">
-        {/* Left Squad Stack (compact horizontal strip on narrow/short screens) */}
-        {hud.teammates.length > 0 && (
-          <section
-            aria-label="Trạng thái đồng đội"
-            className="flex max-w-[calc(100vw-1.5rem)] flex-row flex-wrap gap-1.5 sm:w-[14.5rem] sm:flex-col [@media(max-height:540px)]:flex-row"
-          >
-            {hud.teammates.map((mate) => {
-              const mateHpMax = Math.max(1, mate.maxHp);
-              const mateHpPct = Math.max(
-                0,
-                Math.min(100, (mate.hp / mateHpMax) * 100),
-              );
-              const revivePct = Math.round(
-                Math.max(0, Math.min(1, mate.reviveProgress)) * 100,
-              );
-
-              return (
-                <div
-                  key={mate.id}
-                  className={`min-w-[7.5rem] rounded-2xl border px-2 py-1.5 shadow-lg backdrop-blur-md sm:w-full sm:px-2.5 sm:py-2 ${
-                    mate.downed
-                      ? 'border-emerald-400/75 bg-emerald-950/88'
-                      : 'border-white/15 bg-[#0d1424]/85'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <AnimalAvatar animal={mate.animal} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <div className="flex min-w-0 items-center gap-1">
-                          <span className="truncate text-[11px] font-black text-white">
-                            {mate.name}
-                          </span>
-                          {mate.isBot && (
-                            <span className="hidden shrink-0 rounded bg-sky-500/25 px-1 py-0.5 text-[9px] font-black text-sky-200 sm:inline">
-                              Bot
-                            </span>
-                          )}
-                        </div>
-                        <span className="hidden shrink-0 font-mono text-[10px] font-bold text-slate-300 tabular-nums sm:inline">
-                          {Math.max(0, Math.ceil(mate.hp))}/{Math.ceil(mateHpMax)}
-                        </span>
-                      </div>
-
-                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-black/50">
-                        <div
-                          className={`h-full rounded-full transition-[width] duration-100 motion-reduce:transition-none ${
-                            mate.downed ? 'bg-rose-500' : 'bg-emerald-400'
-                          }`}
-                          style={{ width: `${mateHpPct}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {mate.downed && (
-                    <div className="mt-1 space-y-1">
-                      <div className="flex items-center justify-between gap-1 text-[10px] font-black text-emerald-200">
-                        <span className="animate-pulse motion-reduce:animate-none">
-                          CỨU NGAY!
-                        </span>
-                        <span className="font-mono tabular-nums">
-                          {revivePct}%
-                        </span>
-                      </div>
-                      <div
-                        role="progressbar"
-                        aria-label={`Tiến độ hồi sinh ${mate.name}`}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={revivePct}
-                        className="h-1.5 w-full overflow-hidden rounded-full bg-black/55"
-                      >
-                        <div
-                          className="h-full rounded-full bg-emerald-300 transition-[width] duration-100 motion-reduce:transition-none"
-                          style={{ width: `${revivePct}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </section>
-        )}
-
-        {/* Bottom-Left Local Player Status Card */}
+      {/* Bottom Edge Dock: Slim Hero Vitals (Left) + Horizontal Icon Skill Bar (Center/Right) */}
+      <div
+        className={`safe-bottom-bar flex flex-wrap items-end justify-between gap-2 ${
+          touchControlsActive ? 'mb-36' : ''
+        }`}
+      >
+        {/* Slim Bottom-Left Local Player Vitals Card (~64px tall) */}
         <section
           aria-label="Trạng thái nhân vật"
-          className={`w-[min(21.5rem,calc(100vw-1.5rem))] rounded-3xl border border-amber-400/35 bg-[#121826]/90 p-2.5 text-white shadow-2xl backdrop-blur-md sm:p-3 ${
-            touchControlsActive ? 'mb-44' : ''
-          }`}
+          className="w-[min(16.25rem,calc(100dvw-1.5rem))] rounded-2xl border border-amber-400/35 bg-[#0b111f]/78 p-2 text-white shadow-xl backdrop-blur-sm"
         >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <AnimalAvatar animal={local.animal} size="md" />
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <AnimalAvatar animal={local.animal} size="sm" />
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate font-display text-sm font-black text-amber-50">
+                <div className="flex items-center gap-1">
+                  <span className="truncate font-display text-xs font-black text-amber-50">
                     {local.name}
                   </span>
                   {local.downed && (
-                    <span className="animate-pulse rounded-md border border-rose-400/60 bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-black text-rose-200 motion-reduce:animate-none">
-                      ĐANG GỤC
+                    <span className="shrink-0 animate-pulse rounded bg-rose-500/30 px-1 py-0.25 text-[9px] font-black text-rose-200 motion-reduce:animate-none">
+                      GỤC
                     </span>
                   )}
                 </div>
-
-                <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-black">
+                <div className="mt-0.5 flex items-center gap-1 text-[9px] font-black">
                   <span
-                    className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5"
+                    title={`Vũ khí: ${localWeapon.name}`}
+                    className="inline-flex items-center gap-0.5 rounded border px-1 py-0.25"
                     style={{
-                      borderColor: `${localWeapon.color}66`,
-                      backgroundColor: `${localWeapon.color}1f`,
+                      borderColor: `${localWeapon.color}55`,
+                      backgroundColor: `${localWeapon.color}1a`,
                       color: localWeapon.color,
                     }}
                   >
-                    <WeaponArt weaponId={local.weaponId} className="h-3.5 w-3.5 shrink-0" />
-                    <span>{localWeapon.shortName}</span>
+                    <WeaponArt weaponId={local.weaponId} className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{localWeapon.shortName}</span>
                   </span>
                   <span
-                    className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5"
+                    title={`Trang bị: ${localGear.name}`}
+                    className="inline-flex items-center rounded border p-0.5"
                     style={{
-                      borderColor: `${localGear.color}66`,
-                      backgroundColor: `${localGear.color}1f`,
-                      color: localGear.color,
+                      borderColor: `${localGear.color}55`,
+                      backgroundColor: `${localGear.color}1a`,
                     }}
                   >
-                    <GearArt gearId={local.gearId} className="h-3.5 w-3.5 shrink-0" />
-                    <span>{localGear.name}</span>
+                    <GearArt gearId={local.gearId} className="h-3 w-3 shrink-0" />
                   </span>
                 </div>
               </div>
             </div>
 
             {local.comboCount >= 3 && (
-              <span className="shrink-0 rounded-xl border border-amber-300/65 bg-gradient-to-r from-amber-400 to-orange-400 px-2.5 py-1 font-mono text-xs font-black text-[#24130a] shadow">
+              <span className="shrink-0 rounded-lg border border-amber-300/65 bg-gradient-to-r from-amber-400 to-orange-400 px-1.5 py-0.5 font-mono text-[10px] font-black text-[#24130a]">
                 ×{local.comboCount}
               </span>
             )}
           </div>
 
-          {/* HP & Dash Bars */}
-          <div className="mt-2.5 space-y-1.5">
-            <div>
-              <div className="flex items-center justify-between text-[11px] font-black">
-                <span className="text-emerald-200">Máu</span>
-                <span className="font-mono text-white tabular-nums">
-                  {Math.max(0, Math.ceil(local.hp))} / {Math.ceil(localHpMax)}
-                </span>
-              </div>
+          {/* Slim HP & Dash Bars */}
+          <div className="mt-1.5 space-y-1">
+            <div className="flex items-center gap-1.5">
               <div
                 role="progressbar"
                 aria-label="Máu hiện tại"
                 aria-valuemin={0}
                 aria-valuemax={Math.ceil(localHpMax)}
                 aria-valuenow={Math.max(0, Math.ceil(local.hp))}
-                className="mt-0.5 h-2.5 w-full overflow-hidden rounded-full border border-white/10 bg-[#080d18]"
+                className="h-2 min-w-0 flex-1 overflow-clip rounded-full border border-white/10 bg-[#070b14]"
               >
                 <div
                   className={`h-full rounded-full transition-[width] duration-100 motion-reduce:transition-none ${
@@ -747,156 +613,234 @@ export function SurvivalHud({
                   style={{ width: `${localHpPct}%` }}
                 />
               </div>
+              <span className="shrink-0 font-mono text-[10px] font-black text-emerald-100 tabular-nums">
+                {Math.max(0, Math.ceil(local.hp))}/{Math.ceil(localHpMax)}
+              </span>
             </div>
 
-            <div>
-              <div className="flex items-center justify-between text-[10px] font-extrabold">
-                <span className="text-cyan-200/90">Lướt né [Space]</span>
-                <span
-                  className={`font-mono tabular-nums ${
-                    isDashReady ? 'text-cyan-300' : 'text-slate-400'
-                  }`}
-                >
-                  {isDashReady ? 'Sẵn sàng' : `${dashReadyPct}%`}
-                </span>
-              </div>
+            <div className="flex items-center gap-1.5">
               <div
                 role="progressbar"
                 aria-label="Hồi chiêu lướt né"
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={dashReadyPct}
-                className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full border border-white/10 bg-[#080d18]"
+                className="h-1.5 min-w-0 flex-1 overflow-clip rounded-full border border-white/10 bg-[#070b14]"
               >
                 <div
                   className={`h-full rounded-full transition-[width] duration-75 motion-reduce:transition-none ${
                     isDashReady
-                      ? 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.75)]'
+                      ? 'bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.75)]'
                       : 'bg-sky-700'
                   }`}
                   style={{ width: `${dashReadyPct}%` }}
                 />
               </div>
+              <span
+                className={`shrink-0 font-mono text-[9px] font-black tabular-nums ${
+                  isDashReady ? 'text-cyan-300' : 'text-slate-400'
+                }`}
+              >
+                {isDashReady ? 'Lướt [Space]' : `${dashReadyPct}%`}
+              </span>
             </div>
           </div>
+        </section>
 
-          {/* Split Skill Rack: Active Auto-Secondary Tray + Passive Pills */}
-          {secondarySkills.length > 0 && (
-            <div className="mt-2.5 border-t border-white/10 pt-2 [@media(max-height:480px)]:hidden">
-              <div className="mb-1.5 flex items-center justify-between text-[10px] font-black uppercase tracking-wide text-violet-200">
-                <span className="inline-flex items-center gap-1">
-                  <Zap aria-hidden="true" className="h-3 w-3 text-cyan-300" />
-                  <span>Chiêu phụ tự động</span>
-                </span>
-                <span className="font-mono text-[9px] text-slate-400">
-                  {secondarySkills.length} đang bật
-                </span>
+        {/* Compact Horizontal Icon Skill Dock (Bottom-Center / Right, single slim row) */}
+        {acquiredSkills.length > 0 && (
+          <section
+            aria-label="Kỹ năng đã học"
+            className="relative flex max-w-[calc(100dvw-1.5rem)] flex-col items-end gap-1.5 sm:max-w-[calc(100dvw-18.5rem)] [@media(max-height:460px)]:hidden"
+          >
+            {/* Optional On-Demand Skill Details Popover (collapsed by default) */}
+            {skillDetailsOpen && (
+              <div className="pointer-events-auto max-h-44 w-[min(22rem,calc(100dvw-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-[#0b111f]/92 p-2.5 text-white shadow-2xl backdrop-blur-md">
+                {secondarySkills.length > 0 && (
+                  <div className="mb-2">
+                    <div className="mb-1 flex items-center gap-1 text-[10px] font-black uppercase text-cyan-200">
+                      <Zap aria-hidden="true" className="h-3 w-3" />
+                      <span>Chiêu phụ tự động ({secondarySkills.length})</span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-1">
+                      {secondarySkills.map((spec) => {
+                        const lv = local.skills[spec.id] ?? 0;
+                        const cd = local.secondaryCooldowns?.[spec.id];
+                        const statusText =
+                          !cd || cd.max <= 0
+                            ? 'Đang bật'
+                            : cd.remaining <= 0.05
+                              ? 'Sẵn sàng'
+                              : `${cd.remaining.toFixed(1)}s`;
+                        return (
+                          <div
+                            key={spec.id}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px]"
+                          >
+                            <span className="inline-flex min-w-0 items-center gap-1.5 font-bold text-slate-100">
+                              <SkillArt skillId={spec.id} className="h-4 w-4 shrink-0" />
+                              <span className="truncate">{spec.name}</span>
+                            </span>
+                            <span className="shrink-0 font-mono text-[10px] font-black text-amber-300 tabular-nums">
+                              C.{lv} · {statusText}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {passiveSkills.length > 0 && (
+                  <div>
+                    <div className="mb-1 text-[10px] font-black uppercase text-slate-300">
+                      Nội tại ({passiveSkills.length})
+                    </div>
+                    <div className="grid grid-cols-1 gap-1">
+                      {passiveSkills.map((spec) => {
+                        const lv = local.skills[spec.id] ?? 0;
+                        return (
+                          <div
+                            key={spec.id}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px]"
+                          >
+                            <span className="inline-flex min-w-0 items-center gap-1.5 font-bold text-slate-200">
+                              <SkillArt skillId={spec.id} className="h-4 w-4 shrink-0" />
+                              <span className="truncate">{spec.name}</span>
+                            </span>
+                            <span className="shrink-0 font-mono text-[10px] font-black text-amber-300 tabular-nums">
+                              C.{lv}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {secondarySkills.map((spec) => {
-                  const lv = local.skills[spec.id] ?? 0;
-                  const cd = local.secondaryCooldowns?.[spec.id];
-                  const isAlwaysOn = !cd || cd.max <= 0;
-                  const rem = cd ? Math.max(0, cd.remaining) : 0;
-                  const isReady = isAlwaysOn || rem <= 0.05;
-                  const cdPct =
-                    !isAlwaysOn && cd && cd.max > 0
-                      ? Math.max(0, Math.min(100, (rem / cd.max) * 100))
-                      : 0;
+            )}
 
-                  return (
-                    <div
-                      key={spec.id}
-                      title={`${spec.name} · Chiêu phụ tự động (${SKILL_RARITY_LABEL[spec.rarity]}, Cấp ${lv})`}
-                      className={`relative flex h-12 w-12 flex-col items-center justify-center overflow-hidden rounded-xl border-2 bg-[#090e1a] shadow-md ${
-                        isReady
-                          ? 'border-cyan-300/85 shadow-[0_0_12px_rgba(34,211,238,0.3)]'
-                          : 'border-white/20'
+            {/* Slim Single-Row Icon Dock */}
+            <div className="flex flex-wrap items-center justify-end gap-1 rounded-2xl border border-white/12 bg-[#0b111f]/76 px-2 py-1.5 shadow-xl backdrop-blur-sm">
+              {/* Auto-Secondary Cooldown Slots */}
+              {secondarySkills.map((spec) => {
+                const lv = local.skills[spec.id] ?? 0;
+                const cd = local.secondaryCooldowns?.[spec.id];
+                const isAlwaysOn = !cd || cd.max <= 0;
+                const rem = cd ? Math.max(0, cd.remaining) : 0;
+                const isReady = isAlwaysOn || rem <= 0.05;
+                const cdPct =
+                  !isAlwaysOn && cd && cd.max > 0
+                    ? Math.max(0, Math.min(100, (rem / cd.max) * 100))
+                    : 0;
+
+                return (
+                  <div
+                    key={spec.id}
+                    title={`${spec.name} · Chiêu phụ tự động (${SKILL_RARITY_LABEL[spec.rarity]}, Cấp ${lv})`}
+                    className={`relative flex h-10 w-10 flex-col items-center justify-center overflow-clip rounded-xl border bg-[#090e1a]/90 ${
+                      isReady
+                        ? 'border-cyan-300/80 shadow-[0_0_8px_rgba(34,211,238,0.28)]'
+                        : 'border-white/20'
+                    }`}
+                  >
+                    <SkillArt skillId={spec.id} className="h-6 w-6" />
+
+                    {!isReady && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 bg-[#050811]/78 transition-[height] duration-75 motion-reduce:transition-none"
+                        style={{ height: `${cdPct}%` }}
+                      />
+                    )}
+
+                    <span className="absolute right-0.5 top-0.5 rounded bg-black/80 px-0.5 font-mono text-[7px] font-black leading-tight text-amber-300">
+                      {lv}
+                    </span>
+
+                    <span
+                      className={`relative z-10 rounded px-0.5 font-mono text-[7px] font-black leading-none tabular-nums ${
+                        isAlwaysOn
+                          ? 'bg-emerald-500/25 text-emerald-200'
+                          : isReady
+                            ? 'bg-cyan-500/25 text-cyan-200'
+                            : 'bg-black/80 text-amber-200'
                       }`}
                     >
-                      <SkillArt skillId={spec.id} className="h-7 w-7" />
+                      {isAlwaysOn ? 'BẬT' : isReady ? 'SẴN' : `${rem.toFixed(1)}s`}
+                    </span>
+                  </div>
+                );
+              })}
 
-                      {/* Cooldown Curtain Overlay */}
-                      {!isReady && (
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 bottom-0 bg-[#050811]/75 transition-[height] duration-75 motion-reduce:transition-none"
-                          style={{ height: `${cdPct}%` }}
-                        />
-                      )}
+              {/* Thin Divider when both groups present */}
+              {secondarySkills.length > 0 && passiveSkills.length > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="mx-0.5 h-6 w-px bg-white/15"
+                />
+              )}
 
-                      {/* Level Badge */}
-                      <span className="absolute right-0.5 top-0.5 rounded bg-black/80 px-1 font-mono text-[8px] font-black text-amber-300">
-                        C.{lv}
-                      </span>
+              {/* Compact Icon-Only Passive Slots */}
+              {passiveSkills.map((spec) => {
+                const lv = local.skills[spec.id] ?? 0;
+                const shieldCd = local.secondaryCooldowns?.[spec.id];
+                const hasShieldTimer = Boolean(shieldCd && shieldCd.max > 0);
+                const shieldReady =
+                  hasShieldTimer && (shieldCd?.remaining ?? 0) <= 0.05;
 
-                      {/* Ready / Active / Countdown Footer */}
+                return (
+                  <div
+                    key={spec.id}
+                    title={`${spec.name} · Nội tại (${SKILL_RARITY_LABEL[spec.rarity]}, Cấp ${lv})`}
+                    className={`relative flex h-8 w-8 items-center justify-center rounded-lg border ${SKILL_RARITY_BORDER_CLASS[spec.rarity]}`}
+                  >
+                    <SkillArt skillId={spec.id} className="h-5 w-5" />
+                    <span className="absolute -right-0.5 -top-0.5 rounded bg-black/85 px-1 font-mono text-[7px] font-black leading-tight text-amber-300">
+                      {lv}
+                    </span>
+                    {hasShieldTimer && (
                       <span
-                        className={`relative z-10 mt-0.5 rounded px-1 font-mono text-[8px] font-black leading-none tabular-nums ${
-                          isAlwaysOn
-                            ? 'bg-emerald-500/25 text-emerald-200'
-                            : isReady
-                              ? 'bg-cyan-500/25 text-cyan-200'
-                              : 'bg-black/75 text-amber-200'
+                        className={`absolute -bottom-0.5 left-0.5 inline-flex items-center rounded px-0.5 font-mono text-[7px] font-black leading-none tabular-nums ${
+                          shieldReady
+                            ? 'bg-amber-400/90 text-[#1b1106]'
+                            : 'bg-black/85 text-slate-300'
                         }`}
                       >
-                        {isAlwaysOn
-                          ? 'BẬT'
-                          : isReady
-                            ? 'SẴN'
-                            : `${rem.toFixed(1)}s`}
+                        {shieldReady ? (
+                          <Shield aria-hidden="true" className="h-2 w-2" />
+                        ) : (
+                          `${shieldCd!.remaining.toFixed(0)}s`
+                        )}
                       </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+                    )}
+                  </div>
+                );
+              })}
 
-          {passiveSkills.length > 0 && (
-            <div className="mt-2 hidden flex-col gap-1 border-t border-white/10 pt-2 sm:flex [@media(max-height:540px)]:hidden">
-              <span className="text-[9px] font-black uppercase tracking-wide text-slate-400">
-                Nội tại ({passiveSkills.length})
-              </span>
-              <div className="flex flex-wrap gap-1">
-                {passiveSkills.map((spec) => {
-                  const lv = local.skills[spec.id] ?? 0;
-                  const shieldCd = local.secondaryCooldowns?.[spec.id];
-                  const hasShieldTimer = Boolean(shieldCd && shieldCd.max > 0);
-                  const shieldReady = hasShieldTimer && (shieldCd?.remaining ?? 0) <= 0.05;
-
-                  return (
-                    <span
-                      key={spec.id}
-                      title={`${spec.name} · Nội tại (${SKILL_RARITY_LABEL[spec.rarity]}, Cấp ${lv})`}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[10px] font-bold ${SKILL_RARITY_PILL_CLASS[spec.rarity]}`}
-                    >
-                      <SkillArt skillId={spec.id} className="h-3.5 w-3.5 shrink-0" />
-                      <span>{spec.name}</span>
-                      <span className="font-mono font-black text-amber-300">
-                        C.{lv}
-                      </span>
-                      {hasShieldTimer && (
-                        <span
-                          className={`inline-flex items-center gap-0.5 rounded px-1 font-mono text-[9px] font-black tabular-nums ${
-                            shieldReady
-                              ? 'bg-amber-400/25 text-amber-200'
-                              : 'bg-white/10 text-slate-300'
-                          }`}
-                        >
-                          <Shield aria-hidden="true" className="h-2.5 w-2.5" />
-                          <span>
-                            {shieldReady ? 'Sẵn' : `${shieldCd!.remaining.toFixed(0)}s`}
-                          </span>
-                        </span>
-                      )}
-                    </span>
-                  );
-                })}
-              </div>
+              {/* Toggle Full Names Popover */}
+              <button
+                type="button"
+                aria-expanded={skillDetailsOpen}
+                aria-label={
+                  skillDetailsOpen ? 'Thu gọn chi tiết kỹ năng' : 'Xem tên chi tiết kỹ năng'
+                }
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  setSkillDetailsOpen((open) => !open);
+                }}
+                className={`pointer-events-auto ml-0.5 inline-flex h-8 cursor-pointer items-center gap-0.5 rounded-lg border border-white/15 bg-white/8 px-1.5 text-[10px] font-black text-slate-200 hover:border-amber-300/60 hover:text-white ${FOCUS_RING_CLASS}`}
+              >
+                <span className="font-mono">{acquiredSkills.length}</span>
+                {skillDetailsOpen ? (
+                  <ChevronDown aria-hidden="true" className="h-3 w-3" />
+                ) : (
+                  <ChevronUp aria-hidden="true" className="h-3 w-3" />
+                )}
+              </button>
             </div>
-          )}
-        </section>
+          </section>
+        )}
       </div>
     </div>
   );
