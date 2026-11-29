@@ -162,7 +162,7 @@ function MascotPlushFallback({
 
   return (
     <div className="flex flex-col">
-      <div className="relative flex min-h-[210px] flex-col items-center justify-center gap-3 overflow-hidden bg-[#1e120c] px-5 py-6 text-center">
+      <div className="relative flex h-[clamp(124px,20dvh,210px)] flex-col items-center justify-center gap-1.5 overflow-hidden bg-[#1e120c] px-4 py-2.5 text-center">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-25"
@@ -172,8 +172,8 @@ function MascotPlushFallback({
         />
         <PlushMedallion
           accentHex={accentHex}
-          sizeClass="relative z-10 h-20 w-20"
-          iconClass="h-10 w-10"
+          sizeClass="relative z-10 h-14 w-14 xl:h-16 xl:w-16"
+          iconClass="h-7 w-7 xl:h-8 xl:w-8"
         />
         <div className="relative z-10 flex flex-col items-center gap-1">
           <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-[#24160f]/95 px-3.5 py-1 shadow-md">
@@ -358,7 +358,7 @@ export function MascotStage({
         fallbackNode
       ) : (
         <MascotErrorBoundary resetKey={`${animal}:desktop`} fallback={fallbackNode}>
-          <div className="relative min-h-[210px] w-full flex-1 bg-[#24160f]">
+          <div className="relative h-[clamp(118px,20dvh,210px)] w-full bg-[#24160f]">
             <Canvas
               shadows
               dpr={[1, 1.5]}
@@ -426,8 +426,8 @@ export function MascotStage({
           </div>
 
           {quip && (
-            <div className="border-t border-amber-900/45 bg-[#1b100a] px-4 py-3">
-              <p className="rounded-2xl border border-amber-500/25 bg-[#26160e] px-3.5 py-2.5 text-sm font-semibold leading-snug text-amber-50/95 shadow-inner">
+            <div className="border-t border-amber-900/45 bg-[#1b100a] px-3 py-2">
+              <p className="rounded-xl border border-amber-500/25 bg-[#26160e] px-3 py-1.5 text-xs font-semibold leading-snug text-amber-50/95 shadow-inner xl:text-sm">
                 “{quip}”
               </p>
             </div>

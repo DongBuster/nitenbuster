@@ -1637,9 +1637,9 @@ export default function BlockBlastScreen({
         {liveAnnouncement}
       </div>
 
-      <div className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-2 px-2.5 py-2.5 sm:gap-4 sm:px-6 sm:py-4 lg:px-8">
+      <div className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-2 px-2.5 py-2 sm:gap-2 sm:px-5 sm:py-2 lg:gap-2 lg:px-8 lg:py-2.5">
         {/* Top Bar */}
-        <header className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-[#24150e]/95 px-2.5 py-2 shadow-lg sm:rounded-3xl sm:px-4 sm:py-3">
+        <header className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-[#24150e]/95 px-2.5 py-1.5 shadow-lg sm:rounded-3xl sm:px-4 sm:py-2">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <button
               type="button"
@@ -1816,9 +1816,9 @@ export default function BlockBlastScreen({
         )}
 
         {/* Main Gameplay Workspace */}
-        <main className="grid flex-1 grid-cols-1 items-start gap-3 lg:grid-cols-12 lg:items-center lg:gap-6">
+        <main className="grid flex-1 grid-cols-1 items-start gap-2.5 lg:grid-cols-12 lg:items-center lg:gap-6">
           {/* Left Side (Desktop: 4 cols) / Compact Header Cluster (Mobile) */}
-          <div className="flex flex-col gap-2.5 lg:col-span-4 lg:gap-3.5">
+          <div className="flex flex-col gap-2 lg:col-span-4 lg:gap-2">
             <MemoMascotStage
               animal={selectedAnimal}
               accessories={equippedList}
@@ -1835,7 +1835,7 @@ export default function BlockBlastScreen({
             {/* Stage & Lines Progress Card */}
             <section
               aria-label="Tiến độ Stage và số dòng đã xóa"
-              className="rounded-2xl border border-amber-500/25 bg-[#24150e]/95 px-3 py-2 shadow-lg sm:rounded-3xl sm:p-3.5"
+              className="rounded-2xl border border-amber-500/25 bg-[#24150e]/95 px-3 py-2 shadow-lg sm:rounded-3xl sm:p-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div
@@ -1965,7 +1965,7 @@ export default function BlockBlastScreen({
               </div>
 
               <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-bold">
-                {occupiedCells > 0 && occupiedCells <= 20 ? (
+                {occupiedCells > 0 && occupiedCells <= 28 ? (
                   <span
                     className="inline-flex items-center gap-1.5"
                     style={{ color: stageTheme.sweepColorHex }}
@@ -2026,7 +2026,7 @@ export default function BlockBlastScreen({
           {/* Right Side (Desktop: 8 cols): Scoreboard + Board + Tray */}
           <section
             aria-label="Bảng điểm, bàn cờ và khay mảnh ghép"
-            className="flex flex-col items-center justify-center gap-2.5 lg:col-span-8 lg:gap-3.5"
+            className="flex flex-col items-center justify-center gap-2 lg:col-span-8 lg:gap-2"
           >
             {roomMode && (
               <div className="flex w-full justify-center lg:hidden">

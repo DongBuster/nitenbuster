@@ -203,7 +203,7 @@ export function ScoreHeaderCard({
   return (
     <section
       aria-label="Bảng điểm hiện tại trên bàn cờ"
-      className={`relative w-full max-w-[492px] overflow-hidden rounded-2xl border-2 px-3.5 py-2.5 transition-[background,border-color,box-shadow] duration-500 sm:rounded-3xl sm:px-4 sm:py-3 ${stageVisual.cardClass}`}
+      className={`relative w-full max-w-[492px] overflow-hidden rounded-2xl border-2 px-3.5 py-1.5 transition-[background,border-color,box-shadow] duration-500 sm:rounded-3xl sm:px-4 sm:py-2 ${stageVisual.cardClass}`}
     >
       {/* Compositor glow ring when clearing lines, combos, or All Clear */}
       {showHalo && visiblePulse && (
@@ -295,7 +295,7 @@ export function ScoreHeaderCard({
                   visiblePulse ? ' is-active' : ''
                 }${
                   showShimmer ? ` bb-score-shimmer${motionFlagClass}` : ''
-                } relative z-10 font-display text-3xl font-black leading-none tracking-tight tabular-nums sm:text-4xl`}
+                } relative z-10 font-display text-[clamp(1.5rem,0.9rem_+_1.8dvh,2.125rem)] font-black leading-none tracking-tight tabular-nums`}
                 style={digitStyle}
               >
                 {displayedScore.toLocaleString('vi-VN')}

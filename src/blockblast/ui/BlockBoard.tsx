@@ -175,7 +175,7 @@ export const BlockBoard = memo(function BlockBoard({
 
   return (
     <div
-      className={`relative my-1.5 w-full max-w-[492px] rounded-3xl border-2 p-2.5 ring-1 ring-inset transition-[background-color,border-color,box-shadow] duration-500 sm:p-3.5 ${
+      className={`relative w-full max-w-[492px] lg:max-w-[min(492px,100%,max(264px,calc(100dvh_-_276px)))] rounded-3xl border-2 p-2 ring-1 ring-inset transition-[background-color,border-color,box-shadow] duration-500 sm:p-2.5 ${
         stageTheme.frameClass
       } ${stageTheme.frameRimClass} ${
         bombAiming ? 'ring-rose-300/20' : 'ring-white/10'
@@ -198,7 +198,7 @@ export const BlockBoard = memo(function BlockBoard({
 
       {/* Recessed 8x8 board well */}
       <div
-        className={`relative z-10 rounded-2xl border p-1 shadow-[inset_0_4px_12px_rgba(0,0,0,0.75)] transition-[background-color,border-color,box-shadow] duration-500 sm:p-2 ${stageTheme.wellClass} ${stageTheme.wellAmbientClass}`}
+        className={`relative z-10 rounded-2xl border p-1 shadow-[inset_0_4px_12px_rgba(0,0,0,0.75)] transition-[background-color,border-color,box-shadow] duration-500 sm:p-1.5 ${stageTheme.wellClass} ${stageTheme.wellAmbientClass}`}
       >
         <div className="relative">
           {/* boardRef targets the 8x8 grid directly for 1:1 drag coordinate mapping */}
@@ -212,7 +212,7 @@ export const BlockBoard = memo(function BlockBoard({
                 : undefined
             }
             onPointerLeave={onBoardPointerLeave}
-            className="grid touch-none select-none grid-cols-8 gap-[3px] sm:gap-1.5"
+            className="grid touch-none select-none grid-cols-8 gap-[3px] sm:gap-1"
           >
             {grid.map((row, r) =>
               row.map((cell, c) => {
@@ -258,7 +258,7 @@ export const BlockBoard = memo(function BlockBoard({
                     type="button"
                     onClick={() => onBoardCellClick?.(r, c)}
                     aria-label={`Ô hàng ${r + 1} cột ${c + 1}, ${statusText}`}
-                    className={`relative aspect-square w-full min-h-[36px] min-w-0 min-[360px]:min-w-[36px] rounded-[7px] border transition-[background-color,border-color,box-shadow] duration-500 focus-visible:z-30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-300 sm:min-h-[44px] sm:min-w-[44px] sm:rounded-[9px] ${
+                    className={`relative aspect-square w-full min-h-[36px] min-w-0 min-[360px]:min-w-[36px] rounded-[7px] border transition-[background-color,border-color,box-shadow] duration-500 focus-visible:z-30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-300 sm:min-h-[44px] sm:min-w-[44px] sm:rounded-[9px] lg:min-h-0 lg:min-w-0 ${
                       isCheckerEven
                         ? stageTheme.cellEvenClass
                         : stageTheme.cellOddClass

@@ -57,12 +57,12 @@ export function PieceMiniGrid({
   const tilePx = cellSizePx
     ? Math.max(12, Math.round(cellSizePx - gapPx))
     : maxDim >= 5
-      ? 14
+      ? 12
       : maxDim === 4
-        ? 16
+        ? 15
         : maxDim === 3
-          ? 19
-          : 22;
+          ? 18
+          : 21;
 
   const token = resolveStageColorToken(piece.color, stageTheme);
   const filledSet = new Set(piece.cells.map((c) => `${c.dr},${c.dc}`));
@@ -163,7 +163,7 @@ export const BlockTray = memo(function BlockTray({
             <div
               key={`slot-${idx}`}
               aria-hidden="true"
-              className={`flex min-h-[88px] items-center justify-center rounded-2xl border opacity-85 shadow-[inset_0_3px_8px_rgba(0,0,0,0.6)] transition-[background-color,border-color,box-shadow] duration-500 sm:min-h-[108px] ${stageTheme.wellClass}`}
+              className={`flex min-h-[84px] items-center justify-center rounded-2xl border opacity-85 shadow-[inset_0_3px_8px_rgba(0,0,0,0.6)] transition-[background-color,border-color,box-shadow] duration-500 sm:min-h-[clamp(84px,12.5dvh,104px)] ${stageTheme.wellClass}`}
             >
               <span className="h-2.5 w-2.5 rounded-full bg-white/15 shadow-inner" />
             </div>
@@ -215,7 +215,7 @@ export const BlockTray = memo(function BlockTray({
             }}
             className={`bb-drag-handle ${
               isDragging ? 'is-dragging' : ''
-            } relative flex min-h-[88px] flex-col items-center justify-center rounded-2xl border-2 p-2 transition-[background-color,border-color,box-shadow,opacity,filter] duration-500 motion-safe:transition-[background-color,border-color,box-shadow,opacity,transform,filter] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:opacity-50 sm:min-h-[108px] sm:p-2.5 ${
+            } relative flex min-h-[84px] flex-col items-center justify-center rounded-2xl border-2 p-1.5 transition-[background-color,border-color,box-shadow,opacity,filter] duration-500 motion-safe:transition-[background-color,border-color,box-shadow,opacity,transform,filter] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:opacity-50 sm:min-h-[clamp(84px,12.5dvh,104px)] sm:p-2 ${
               stageTheme.traySlotClass
             } ${
               isDragging

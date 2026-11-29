@@ -885,5 +885,22 @@ describe('blockblast board-aware smart spawner & stage progression', () => {
         `expected 3-piece All Clear solution for two-row board on seed ${seed}`,
       );
     }
+
+    // Case 3: 24-cell board (4 rows x 6 cols) -> solvable in 2-3 pieces via 2D shapes (e.g. square_2 + bar_v2 + ...)
+    const twentyFourGrid = createEmptyGrid();
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 6; c++) {
+        twentyFourGrid[r][c] = { color: 'amber' };
+      }
+    }
+    for (const seed of [19, 38, 57]) {
+      const { tray } = spawnSmartTray(twentyFourGrid, seed, 4, 2);
+      assert.equal(new Set(tray.map((p) => p.defId)).size, 3, 'tray must have 3 unique shapes');
+      assert.equal(
+        canTrayAllClearInOrder(twentyFourGrid, tray),
+        true,
+        `expected 2D All Clear solution for 24-cell board on seed ${seed}`,
+      );
+    }
   });
 });

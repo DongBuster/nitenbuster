@@ -31,9 +31,9 @@ const SLOT_PRIMARY_WEIGHTS = [40, 26, 16, 10, 8] as const;
 const ALL_CLEAR_WEIGHT_MULTIPLIER = 4;
 const TACTICAL_FIT_SCORE_THRESHOLD = 85;
 const SNUG_SLOT1_SCORE_THRESHOLD = 105;
-const SINGLE_ALL_CLEAR_MAX_OCCUPIED = 22;
-const MULTI_ALL_CLEAR_MAX_OCCUPIED = 20;
-const CLEANUP_BIAS_MAX_OCCUPIED = 22;
+const SINGLE_ALL_CLEAR_MAX_OCCUPIED = 26;
+const MULTI_ALL_CLEAR_MAX_OCCUPIED = 28;
+const CLEANUP_BIAS_MAX_OCCUPIED = 32;
 const ORTHOGONAL_DIRS: readonly (readonly [number, number])[] = [
   [-1, 0],
   [1, 0],
@@ -484,7 +484,7 @@ function scorePlacementFit(
         leftoverSelfCells++;
       }
     }
-    cleanupBias = leftoverSelfCells === 0 ? 24 : -leftoverSelfCells * 5;
+    cleanupBias = leftoverSelfCells === 0 ? 36 : -leftoverSelfCells * 5;
   }
 
   // Reward flush pocket fits: high ratio of occupied-block/wall contact with zero newly isolated holes.
@@ -502,7 +502,7 @@ function scorePlacementFit(
   const largeCrowdingPenalty =
     clearCount === 0 && defPiece.group === 'large' && occupiedBefore >= 8
       ? occupiedBefore <= CLEANUP_BIAS_MAX_OCCUPIED
-        ? 30
+        ? 36
         : 24
       : 0;
 
@@ -712,9 +712,12 @@ function pickSmartPieceForSlot(
   const baseFillRatio = getBoardFillRatio(baseGrid);
   const { rowEmpty: baseRowEmpty, colEmpty: baseColEmpty } = buildLineEmptyCounts(baseGrid);
   const maxLargePerTray = trayCounter >= 35 && baseFillRatio < 0.28 ? 2 : 1;
+  const inCleanupFunnel = occupied >= 1 && occupied <= 20;
   const safeFitting = fitting.filter((c) => {
     if (c.defPiece.group === 'large') {
       if (largeCount >= maxLargePerTray && !c.isAllClear) return false;
+      // Avoid dumping non-clearing large blocks while the board is in the cleanup funnel (1..20 cells).
+      if (inCleanupFunnel && !c.isAllClear && c.score < 140) return false;
       return isLargePieceSafeOnGrid(
         baseGrid,
         c.defPiece,
@@ -774,7 +777,8 @@ function pickSmartPieceForSlot(
     if (snugSlot1Pool.length > 0) {
       const assistRoll = nextRandom(rng);
       rng = assistRoll.nextState;
-      if (assistRoll.value < 0.65) {
+      const assistChance = inCleanupFunnel ? 0.85 : 0.65;
+      if (assistRoll.value < assistChance) {
         const inTarget = snugSlot1Pool.filter((c) => c.defPiece.group === targetGroup);
         const source = inTarget.length > 0 ? inTarget : snugSlot1Pool;
         const top = source.slice(0, SLOT_PRIMARY_WEIGHTS.length);
@@ -809,6 +813,7 @@ interface CleanupMove {
   row: number;
   col: number;
   score: number;
+  clearsImmediately: boolean;
 }
 
 function findAllClearFinishers(
@@ -918,7 +923,8 @@ function findCleanupCandidates(
               clearCount * 30;
           }
         } else {
-          // Allow zero-clutter tightening moves that advance an active row or col toward clearing.
+          // Allow zero-clutter tightening moves (both straight bars and 2D shapes like corners/2x2/T/L)
+          // whose cells all land inside active lines and pull at least one active line close to clearing.
           const firstR = r + defPiece.cells[0].dr;
           const firstC = c + defPiece.cells[0].dc;
           const singleActiveRow =
@@ -933,13 +939,46 @@ function findCleanupCandidates(
               ? rowEmpty[firstR] - defPiece.cells.length
               : colEmpty[firstC] - defPiece.cells.length;
             if (emptyLeft >= 1 && emptyLeft <= 5) {
-              moveScore = 115 + defPiece.cells.length * 10 - emptyLeft * 12;
+              moveScore = 130 + defPiece.cells.length * 10 - emptyLeft * 12;
+            }
+          } else {
+            let minEmptyLeft = BOARD_SIZE;
+            for (let dr = 0; dr < defPiece.height; dr++) {
+              const rr = r + dr;
+              if (rowEmpty[rr] === BOARD_SIZE) continue;
+              let added = 0;
+              for (const cell of defPiece.cells) {
+                if (cell.dr === dr) added++;
+              }
+              if (added > 0) {
+                minEmptyLeft = Math.min(minEmptyLeft, rowEmpty[rr] - added);
+              }
+            }
+            for (let dc = 0; dc < defPiece.width; dc++) {
+              const cc = c + dc;
+              if (colEmpty[cc] === BOARD_SIZE) continue;
+              let added = 0;
+              for (const cell of defPiece.cells) {
+                if (cell.dc === dc) added++;
+              }
+              if (added > 0) {
+                minEmptyLeft = Math.min(minEmptyLeft, colEmpty[cc] - added);
+              }
+            }
+            if (minEmptyLeft >= 1 && minEmptyLeft <= 4) {
+              moveScore = 105 + defPiece.cells.length * 8 - minEmptyLeft * 12;
             }
           }
         }
 
         if (moveScore > 0 && (bestForPiece === null || moveScore > bestForPiece.score)) {
-          bestForPiece = { defPiece, row: r, col: c, score: moveScore };
+          bestForPiece = {
+            defPiece,
+            row: r,
+            col: c,
+            score: moveScore,
+            clearsImmediately: clearCount > 0,
+          };
         }
       }
     }
@@ -963,7 +1002,8 @@ function findAllClearTrayPlan(
   prngState: number,
 ): { planDefs: PieceDef[]; nextPrng: number } | null {
   const occupied = countOccupiedCells(grid);
-  if (occupied === 0 || occupied > SINGLE_ALL_CLEAR_MAX_OCCUPIED) return null;
+  const maxPlanOccupied = Math.max(SINGLE_ALL_CLEAR_MAX_OCCUPIED, MULTI_ALL_CLEAR_MAX_OCCUPIED);
+  if (occupied === 0 || occupied > maxPlanOccupied) return null;
 
   let rng = prngState;
   const emptySet = new Set<string>();
@@ -978,57 +1018,97 @@ function findAllClearTrayPlan(
 
   if (occupied > MULTI_ALL_CLEAR_MAX_OCCUPIED) return null;
 
+  // After tray 16, insert a 15% variety breather on multi-step plans so a missed All Clear
+  // on a recurring board pattern can never lock into an infinite identical-tray loop.
+  if (trayCounter >= 16) {
+    const breatherRoll = nextRandom(rng);
+    rng = breatherRoll.nextState;
+    if (breatherRoll.value < 0.15) return null;
+  }
+
   const { rowEmpty, colEmpty } = buildLineEmptyCounts(grid);
   let maxLineFilled = 0;
   for (let i = 0; i < BOARD_SIZE; i++) {
     maxLineFilled = Math.max(maxLineFilled, BOARD_SIZE - rowEmpty[i], BOARD_SIZE - colEmpty[i]);
   }
-  // Avoid gifting multi-step clears on tray 2 unless the player actively lined up >=4 blocks on a line.
-  if (trayCounter < 3 && !(occupied <= 14 && maxLineFilled >= 4)) {
+  // Activate multi-step All Clear planning from tray 2+ once the player builds >=3 cells on a line (or tidy <=16).
+  if (trayCounter < 2 && !(occupied <= 14 && maxLineFilled >= 4)) {
+    return null;
+  }
+  if (trayCounter === 2 && occupied > 16 && maxLineFilled < 3) {
     return null;
   }
 
-  const d1Moves = findCleanupCandidates(grid, emptySet, 6);
+  const d1Moves = findCleanupCandidates(grid, emptySet, 8);
   if (d1Moves.length === 0) return null;
 
   const g1States: { move: CleanupMove; grid: Grid }[] = [];
-  const plans2: PieceDef[][] = [];
+  const plans2Map = new Map<string, { defs: PieceDef[]; readability: number }>();
   for (const m1 of d1Moves) {
     const g1 = simulatePlacementOnGrid(grid, m1.defPiece, m1.row, m1.col, 'amber');
     g1States.push({ move: m1, grid: g1 });
     const finishers2 = findAllClearFinishers(g1, new Set([m1.defPiece.id]));
     if (finishers2.length > 0) {
-      plans2.push([m1.defPiece, finishers2[0].defPiece]);
+      // Prefer intuitive plans where step 1 immediately highlights a line clear preview.
+      const defs = [m1.defPiece, finishers2[0].defPiece];
+      const readability =
+        (m1.clearsImmediately ? 120 : 0) +
+        m1.score * 0.25 -
+        finishers2[0].defPiece.cells.length * 2;
+      const sig = defs
+        .map((d) => d.id)
+        .sort()
+        .join('|');
+      const existing = plans2Map.get(sig);
+      if (!existing || readability > existing.readability) {
+        plans2Map.set(sig, { defs, readability });
+      }
     }
   }
 
-  if (plans2.length > 0) {
+  if (plans2Map.size > 0) {
+    const plans2 = [...plans2Map.values()].sort((a, b) => b.readability - a.readability);
+    const topPlans = plans2.slice(0, 3);
     const roll = nextRandom(rng);
     rng = roll.nextState;
-    const chosen = plans2[Math.min(plans2.length - 1, Math.floor(roll.value * plans2.length))];
-    return { planDefs: chosen, nextPrng: rng };
+    const chosen = topPlans[Math.min(topPlans.length - 1, Math.floor(roll.value * topPlans.length))];
+    return { planDefs: chosen.defs, nextPrng: rng };
   }
 
-  const plans3: PieceDef[][] = [];
-  for (const { move: m1, grid: g1 } of g1States.slice(0, 4)) {
+  const plans3Map = new Map<string, { defs: PieceDef[]; readability: number }>();
+  for (const { move: m1, grid: g1 } of g1States.slice(0, 5)) {
     const used1 = new Set([m1.defPiece.id]);
-    const d2Moves = findCleanupCandidates(g1, used1, 3);
+    const d2Moves = findCleanupCandidates(g1, used1, 4);
     for (const m2 of d2Moves) {
       const g2 = simulatePlacementOnGrid(g1, m2.defPiece, m2.row, m2.col, 'amber');
       const finishers3 = findAllClearFinishers(g2, new Set([m1.defPiece.id, m2.defPiece.id]));
       if (finishers3.length > 0) {
-        plans3.push([m1.defPiece, m2.defPiece, finishers3[0].defPiece]);
-        if (plans3.length >= 4) break;
+        const defs = [m1.defPiece, m2.defPiece, finishers3[0].defPiece];
+        const readability =
+          (m1.clearsImmediately ? 120 : 0) +
+          (m2.clearsImmediately ? 70 : 0) -
+          finishers3[0].defPiece.cells.length * 2;
+        const sig = defs
+          .map((d) => d.id)
+          .sort()
+          .join('|');
+        const existing = plans3Map.get(sig);
+        if (!existing || readability > existing.readability) {
+          plans3Map.set(sig, { defs, readability });
+        }
+        if (plans3Map.size >= 6) break;
       }
     }
-    if (plans3.length >= 4) break;
+    if (plans3Map.size >= 6) break;
   }
 
-  if (plans3.length > 0) {
+  if (plans3Map.size > 0) {
+    const plans3 = [...plans3Map.values()].sort((a, b) => b.readability - a.readability);
+    const topPlans = plans3.slice(0, 3);
     const roll = nextRandom(rng);
     rng = roll.nextState;
-    const chosen = plans3[Math.min(plans3.length - 1, Math.floor(roll.value * plans3.length))];
-    return { planDefs: chosen, nextPrng: rng };
+    const chosen = topPlans[Math.min(topPlans.length - 1, Math.floor(roll.value * topPlans.length))];
+    return { planDefs: chosen.defs, nextPrng: rng };
   }
 
   return null;
