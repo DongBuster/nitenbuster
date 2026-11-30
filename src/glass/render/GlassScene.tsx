@@ -238,9 +238,10 @@ function FollowShadowLight({
     if (!light) return;
     const { p1, p2 } = renderRef.current;
     const midX = (p1.x + p2.x) * 0.5;
+    const midY = (p1.y + p2.y) * 0.5;
     const midZ = (p1.z + p2.z) * 0.5;
-    light.position.set(midX + 8, 16, midZ - 6);
-    targetObj.position.set(midX, 0, midZ + 4);
+    light.position.set(midX + 8, midY + 16, midZ - 6);
+    targetObj.position.set(midX, midY, midZ + 4);
     targetObj.updateMatrixWorld();
   });
 

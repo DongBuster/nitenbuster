@@ -252,35 +252,35 @@ describe('coop/maps/registry 3-level packs, progression, and level scoring', () 
     }
 
     const cabinL1 = getCoopLevelMeta('glass_carry', 'cabin_bridge', 1);
-    assert.equal(cabinL1.title, 'Khởi Động Cổng Gỗ');
-    assert.equal(cabinL1.finishZ, 65);
+    assert.equal(cabinL1.title, 'Sương Sớm Cổng Gỗ');
+    assert.equal(cabinL1.finishZ, 68);
     assert.equal(cabinL1.stageCount, 2);
     assert.equal(cabinL1.difficulty, 'easy');
     assert.equal(cabinL1.difficultyLabel, 'Dễ');
     assert.equal(cabinL1.difficultyColorHex, '#4ade80');
     assert.deepEqual(cabinL1.starThresholds, {
-      three: { maxElapsedSec: 75, maxFailures: 1 },
+      three: { maxElapsedSec: 78, maxFailures: 1 },
       two: { maxElapsedSec: 125, maxFailures: 4 },
     });
 
     const cabinL5 = getCoopLevelMeta('glass_carry', 'cabin_bridge', 5);
-    assert.equal(cabinL5.title, 'Đỉnh Bão Tuyết Cabin');
-    assert.equal(cabinL5.finishZ, 145);
+    assert.equal(cabinL5.title, 'Bão Tuyết Cực Quang');
+    assert.equal(cabinL5.finishZ, 152);
     assert.equal(cabinL5.stageCount, 5);
     assert.equal(cabinL5.difficulty, 'extreme');
     assert.equal(cabinL5.difficultyLabel, 'Siêu Khó');
     assert.equal(cabinL5.difficultyColorHex, '#fb7185');
 
     const skyL5 = getCoopLevelMeta('glass_carry', 'sky_scaffold', 5);
-    assert.equal(skyL5.finishZ, 150);
+    assert.equal(skyL5.finishZ, 156);
     assert.deepEqual(skyL5.starThresholds, {
-      three: { maxElapsedSec: 205, maxFailures: 2 },
-      two: { maxElapsedSec: 325, maxFailures: 6 },
+      three: { maxElapsedSec: 220, maxFailures: 2 },
+      two: { maxElapsedSec: 345, maxFailures: 6 },
     });
 
     const candyL3 = getCoopLevelMeta('glass_carry', 'candy_factory', 3);
-    assert.equal(candyL3.title, 'Dập Piston Kẹo Cứng');
-    assert.equal(candyL3.finishZ, 115);
+    assert.equal(candyL3.title, 'Lò Dập Socola Đêm');
+    assert.equal(candyL3.finishZ, 118);
     assert.equal(candyL3.difficulty, 'hard');
     assert.equal(candyL3.difficultyLabel, 'Khá Khó');
     assert.equal(candyL3.difficultyColorHex, '#fbbf24');

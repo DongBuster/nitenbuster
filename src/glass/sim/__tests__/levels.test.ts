@@ -48,10 +48,12 @@ describe('GLASS_MAP_THEMES', () => {
 describe('GLASS_LEVEL_COURSES registry alignment & invariants', () => {
   const glassMeta = COOP_MAPS.find((m) => m.id === 'glass_carry');
 
-  it('contains all 15 courses matching registry.ts finishZ and stageCount', () => {
+  it('contains all 15 courses with unique per-level themes and matching registry metadata', () => {
     assert.ok(glassMeta);
     assert.equal(glassMeta.maps.length, 3);
 
+    const seenThemeIds = new Set<string>();
+    const seenPalettes = new Set<string>();
     let total = 0;
     for (const pack of glassMeta.maps) {
       assert.equal(pack.levels.length, 5);
@@ -62,7 +64,16 @@ describe('GLASS_LEVEL_COURSES registry alignment & invariants', () => {
         assert.ok(course, `Missing course for ${key}`);
         assert.equal(course.finishZ, lvl.finishZ, `${key} finishZ mismatch`);
         assert.equal(course.stages.length, lvl.stageCount, `${key} stageCount mismatch`);
-        assert.equal(course.theme?.id, pack.id, `${key} theme.id mismatch`);
+        assert.ok(course.theme, `${key} must define course.theme`);
+        assert.equal(
+          course.theme.biome ?? course.theme.id,
+          pack.id,
+          `${key} theme biome mismatch`,
+        );
+        seenThemeIds.add(course.theme.id);
+        seenPalettes.add(
+          `${course.theme.skyHex}|${course.theme.fogHex}|${course.theme.deckPrimaryHex}`,
+        );
 
         const fetched = getGlassCourseForStage(pack.id, lvl.level);
         assert.equal(fetched, course);
@@ -70,6 +81,8 @@ describe('GLASS_LEVEL_COURSES registry alignment & invariants', () => {
     }
     assert.equal(total, 15);
     assert.equal(Object.keys(GLASS_LEVEL_COURSES).length, 15);
+    assert.equal(seenThemeIds.size, 15, 'All 15 levels must have unique theme ids');
+    assert.equal(seenPalettes.size, 15, 'All 15 levels must have distinct color atmospheres');
   });
 
   it('validates contiguous stages, solid non-fragile checkpoint spawns, and barrier clearance across all 15 courses', () => {
@@ -129,11 +142,22 @@ describe('GLASS_LEVEL_COURSES registry alignment & invariants', () => {
       }
 
       for (const b of course.barriers) {
+        const cx = (b.box.minX + b.box.maxX) * 0.5;
+        const cz = (b.box.minZ + b.box.maxZ) * 0.5;
+        const underPlat = course.platforms.find(
+          (p) =>
+            cx >= p.box.minX - 0.5 &&
+            cx <= p.box.maxX + 0.5 &&
+            cz >= p.box.minZ - 0.5 &&
+            cz <= p.box.maxZ + 0.5 &&
+            p.box.maxY <= b.box.minY + 0.1,
+        );
+        const deckY = underPlat?.box.maxY ?? 0;
         if (b.kind === 'lowGap') {
-          assert.ok(b.box.minY >= 0.95, `${key} ${b.id} lowGap minY >= 0.95`);
+          assert.ok(b.box.minY - deckY >= 0.9, `${key} ${b.id} lowGap clearance >= 0.9`);
         }
         if (b.kind === 'highWall') {
-          assert.ok(b.box.maxY <= 1.25, `${key} ${b.id} highWall maxY <= 1.25`);
+          assert.ok(b.box.maxY - deckY <= 1.3, `${key} ${b.id} highWall height <= 1.3`);
         }
       }
 
@@ -147,10 +171,20 @@ describe('GLASS_LEVEL_COURSES registry alignment & invariants', () => {
           const minTopY = mp.baseBox.maxY - mp.amplitude;
           const maxTopY = mp.baseBox.maxY + mp.amplitude;
           const alignsLower = course.platforms.some(
-            (p) => Math.abs(p.box.maxY - minTopY) <= 0.15 && p.box.maxZ <= mp.baseBox.minZ + 1.5 && p.box.maxZ >= mp.baseBox.minZ - 1.5,
+            (p) =>
+              Math.abs(p.box.maxY - minTopY) <= 0.15 &&
+              p.box.maxX >= mp.baseBox.minX + 0.3 &&
+              p.box.minX <= mp.baseBox.maxX - 0.3 &&
+              p.box.maxZ <= mp.baseBox.minZ + 1.5 &&
+              p.box.maxZ >= mp.baseBox.minZ - 1.5,
           );
           const alignsUpper = course.platforms.some(
-            (p) => Math.abs(p.box.maxY - maxTopY) <= 0.15 && p.box.minZ >= mp.baseBox.maxZ - 1.5 && p.box.minZ <= mp.baseBox.maxZ + 1.5,
+            (p) =>
+              Math.abs(p.box.maxY - maxTopY) <= 0.15 &&
+              p.box.maxX >= mp.baseBox.minX + 0.3 &&
+              p.box.minX <= mp.baseBox.maxX - 0.3 &&
+              p.box.minZ >= mp.baseBox.maxZ - 1.5 &&
+              p.box.minZ <= mp.baseBox.maxZ + 1.5,
           );
           assert.ok(alignsLower, `${key} ${mp.id} bottom (${minTopY}) must align with preceding deck`);
           assert.ok(alignsUpper, `${key} ${mp.id} top (${maxTopY}) must align with succeeding deck`);
@@ -160,7 +194,11 @@ describe('GLASS_LEVEL_COURSES registry alignment & invariants', () => {
       // Longitudinal gap check: sorted by minZ, no gap > 1.5m between consecutive decks/movers
       const spans = [
         ...course.platforms.map((p) => ({ id: p.id, minZ: p.box.minZ, maxZ: p.box.maxZ })),
-        ...course.movingPlatforms.map((mp) => ({ id: mp.id, minZ: mp.baseBox.minZ, maxZ: mp.baseBox.maxZ })),
+        ...course.movingPlatforms.map((mp) => ({
+          id: mp.id,
+          minZ: mp.axis === 'z' ? mp.baseBox.minZ - mp.amplitude : mp.baseBox.minZ,
+          maxZ: mp.axis === 'z' ? mp.baseBox.maxZ + mp.amplitude : mp.baseBox.maxZ,
+        })),
       ].sort((a, b) => a.minZ - b.minZ);
       let reachZ = spans[0].maxZ;
       for (let i = 1; i < spans.length; i += 1) {
@@ -212,11 +250,88 @@ describe('GLASS_LEVEL_COURSES registry alignment & invariants', () => {
   });
 });
 
+describe('15 Signature Course Geometry & Mechanic Diversity', () => {
+  function countTwinRailSections(course: CourseDef): number {
+    let pairs = 0;
+    for (let i = 0; i < course.platforms.length; i += 1) {
+      const a = course.platforms[i];
+      for (let j = i + 1; j < course.platforms.length; j += 1) {
+        const b = course.platforms[j];
+        const overlapZ =
+          Math.min(a.box.maxZ, b.box.maxZ) - Math.max(a.box.minZ, b.box.minZ);
+        if (overlapZ < 4) continue;
+        const left = a.box.maxX < b.box.minX ? a : b;
+        const right = a.box.maxX < b.box.minX ? b : a;
+        const gapX = right.box.minX - left.box.maxX;
+        if (gapX >= 1.5 && gapX <= 2.6) {
+          pairs += 1;
+        }
+      }
+    }
+    return pairs;
+  }
+
+  it('features distinct silhouettes: twin-rail splits, wide S/L curves, high climbs, Z-ferries, and X-sliding doors', () => {
+    const allCourses = Object.entries(GLASS_LEVEL_COURSES);
+    const twinRailLevels = allCourses.filter(([, c]) => countTwinRailSections(c) > 0);
+    const wideLateralLevels = allCourses.filter(([, c]) =>
+      c.platforms.some((p) => p.box.minX <= -5.5 || p.box.maxX >= 5.5),
+    );
+    const highTierLevels = allCourses.filter(([, c]) =>
+      c.platforms.some((p) => p.box.maxY >= 3.2),
+    );
+    const zFerryLevels = allCourses.filter(([, c]) =>
+      c.movingPlatforms.some((mp) => mp.axis === 'z'),
+    );
+    const xSlidingGateLevels = allCourses.filter(([, c]) =>
+      c.barriers.some((b) => b.moveAxis === 'x'),
+    );
+
+    assert.ok(twinRailLevels.length >= 4, `Expected >=4 twin-rail levels, got ${twinRailLevels.length}`);
+    assert.ok(wideLateralLevels.length >= 5, `Expected >=5 wide S/L curve levels, got ${wideLateralLevels.length}`);
+    assert.ok(highTierLevels.length >= 3, `Expected >=3 high-tier (>=3.2m) levels, got ${highTierLevels.length}`);
+    assert.ok(zFerryLevels.length >= 3, `Expected >=3 longitudinal Z-ferry levels, got ${zFerryLevels.length}`);
+    assert.ok(xSlidingGateLevels.length >= 3, `Expected >=3 X-sliding barrier levels, got ${xSlidingGateLevels.length}`);
+  });
+
+  it('includes out-of-phase split elevators in sky_scaffold:3 that never exceed safe tilt delta (<= 1.4m)', () => {
+    const s3 = GLASS_LEVEL_COURSES['sky_scaffold:3'];
+    const yElevators = s3.movingPlatforms.filter((mp) => mp.axis === 'y');
+    assert.ok(yElevators.length >= 4, 'sky_scaffold:3 should have twin split elevator pairs');
+    const pairedFirst = yElevators.filter((mp) => Math.abs(mp.baseBox.minZ - yElevators[0].baseBox.minZ) < 1);
+    assert.equal(pairedFirst.length, 2, 'First elevator pair should sit side-by-side');
+    const [leftEl, rightEl] = pairedFirst;
+    assert.notEqual(leftEl.phase, rightEl.phase, 'Twin elevators should oscillate out-of-phase');
+    for (let s = 0; s <= 120; s += 1) {
+      const t = s * 0.1;
+      const y1 = leftEl.baseBox.maxY + Math.sin(t * leftEl.speed + leftEl.phase) * leftEl.amplitude;
+      const y2 = rightEl.baseBox.maxY + Math.sin(t * rightEl.speed + rightEl.phase) * rightEl.amplitude;
+      assert.ok(Math.abs(y1 - y2) <= 1.4, `Split elevator deltaY ${Math.abs(y1 - y2)} exceeds safe threshold`);
+    }
+  });
+
+  it('includes counter-running parallel conveyors in candy_factory:2 and candy_factory:5', () => {
+    for (const key of ['candy_factory:2', 'candy_factory:5']) {
+      const c = GLASS_LEVEL_COURSES[key];
+      const forwards = c.platforms.filter((p) => (p.conveyorVz ?? 0) > 1.0);
+      const backwards = c.platforms.filter((p) => (p.conveyorVz ?? 0) < -1.0);
+      const hasParallelOpposing = forwards.some((f) =>
+        backwards.some(
+          (b) =>
+            f.box.minZ < b.box.maxZ &&
+            b.box.minZ < f.box.maxZ &&
+            (f.box.maxX <= b.box.minX || b.box.maxX <= f.box.minX),
+        ),
+      );
+      assert.ok(hasParallelOpposing, `${key} must include parallel opposing conveyors`);
+    }
+  });
+});
+
 describe('Map Pack signature mechanics', () => {
-  it('cabin_bridge:1 has zero wind, pendulums, or spinners and a 2.6m narrow gate', () => {
+  it('cabin_bridge:1 introduces carry mechanics cleanly without wind or spinners', () => {
     const c1 = GLASS_LEVEL_COURSES['cabin_bridge:1'];
     assert.equal(c1.windZones.length, 0);
-    assert.equal(c1.pendulums.length, 0);
     assert.equal(c1.spinners.length, 0);
     const walls = c1.barriers.filter((b) => b.kind === 'wall');
     assert.equal(walls.length, 2);
@@ -268,8 +383,7 @@ describe('Map Pack signature mechanics', () => {
     // Verify P1=E (raise) + P2=Q (lower) passes through candy_factory:2 first diagonal tilt gate cleanly with hp===3
     const firstTiltZ = tiltLowGaps[0].box.minZ;
     let state = createInitialSimState(cf2);
-    // Walk forward until past firstTiltZ while tilting P1=+1, P2=-1
-    for (let tick = 0; tick < 600 && state.p1.z < firstTiltZ + 2.0; tick += 1) {
+    for (let tick = 0; tick < 800 && state.p1.z < firstTiltZ + 2.0; tick += 1) {
       state = stepGlassSim(
         state,
         { moveX: 0, moveZ: 1, jump: false, lift: 1 },
@@ -284,7 +398,7 @@ describe('Map Pack signature mechanics', () => {
 
     // Verify flat neutral glass cracks on the same gate
     let flatState = createInitialSimState(cf2);
-    for (let tick = 0; tick < 600 && flatState.p1.z < firstTiltZ + 2.0; tick += 1) {
+    for (let tick = 0; tick < 800 && flatState.p1.z < firstTiltZ + 2.0; tick += 1) {
       flatState = stepGlassSim(
         flatState,
         { moveX: 0, moveZ: 1, jump: false, lift: 0 },

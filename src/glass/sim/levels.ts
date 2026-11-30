@@ -24,20 +24,22 @@ function box(
   return { minX, maxX, minY, maxY, minZ, maxZ };
 }
 
+interface DeckOpts {
+  minX?: number;
+  maxX?: number;
+  topY?: number;
+  thickness?: number;
+  surface?: SurfaceKind;
+  conveyorVx?: number;
+  conveyorVz?: number;
+  fragile?: FragilePlatformConfig;
+}
+
 function deck(
   id: string,
   minZ: number,
   maxZ: number,
-  opts: {
-    minX?: number;
-    maxX?: number;
-    topY?: number;
-    thickness?: number;
-    surface?: SurfaceKind;
-    conveyorVx?: number;
-    conveyorVz?: number;
-    fragile?: FragilePlatformConfig;
-  } = {},
+  opts: DeckOpts = {},
 ): PlatformDef {
   const minX = opts.minX ?? -4.6;
   const maxX = opts.maxX ?? 4.6;
@@ -51,6 +53,56 @@ function deck(
     ...(opts.conveyorVz !== undefined ? { conveyorVz: opts.conveyorVz } : {}),
     ...(opts.fragile !== undefined ? { fragile: opts.fragile } : {}),
   };
+}
+
+function rectDeck(
+  id: string,
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number,
+  opts: Omit<DeckOpts, 'minX' | 'maxX'> = {},
+): PlatformDef {
+  return deck(id, minZ, maxZ, { ...opts, minX, maxX });
+}
+
+interface TwinRailOpts {
+  centerX?: number;
+  railHalfWidth?: number;
+  gapHalfWidth?: number;
+  topY?: number;
+  surfaceLeft?: SurfaceKind;
+  surfaceRight?: SurfaceKind;
+  conveyorVzLeft?: number;
+  conveyorVzRight?: number;
+  fragileLeft?: FragilePlatformConfig;
+  fragileRight?: FragilePlatformConfig;
+}
+
+function twinRails(
+  idPrefix: string,
+  minZ: number,
+  maxZ: number,
+  opts: TwinRailOpts = {},
+): readonly PlatformDef[] {
+  const cx = opts.centerX ?? 0;
+  const gapHalf = opts.gapHalfWidth ?? 0.9;
+  const railW = (opts.railHalfWidth ?? 1.2) * 2;
+  const topY = opts.topY ?? 0;
+  return [
+    rectDeck(`${idPrefix}-left`, cx - gapHalf - railW, cx - gapHalf, minZ, maxZ, {
+      topY,
+      surface: opts.surfaceLeft ?? 'wood',
+      conveyorVz: opts.conveyorVzLeft,
+      fragile: opts.fragileLeft,
+    }),
+    rectDeck(`${idPrefix}-right`, cx + gapHalf, cx + gapHalf + railW, minZ, maxZ, {
+      topY,
+      surface: opts.surfaceRight ?? 'wood',
+      conveyorVz: opts.conveyorVzRight,
+      fragile: opts.fragileRight,
+    }),
+  ];
 }
 
 function lowGap(
@@ -88,11 +140,30 @@ function lowGap(
   };
 }
 
+function sideLowGap(
+  id: string,
+  x: number,
+  minZ: number,
+  maxZ: number,
+  baseY: number = 0,
+  thicknessX: number = 0.65,
+): BarrierDef {
+  return {
+    id,
+    kind: 'lowGap',
+    box: box(x, x + thicknessX, baseY + 0.95, baseY + 2.6, minZ, maxZ),
+    damage: 1,
+    blocksPlayers: false,
+  };
+}
+
 function highWall(
   id: string,
   z: number,
   opts: {
+    centerX?: number;
     halfWidth?: number;
+    baseY?: number;
     depth?: number;
     moveAxis?: 'x' | 'y' | 'z';
     moveAmplitude?: number;
@@ -100,12 +171,14 @@ function highWall(
     movePhase?: number;
   } = {},
 ): BarrierDef {
+  const cx = opts.centerX ?? 0;
   const halfW = opts.halfWidth ?? 1.1;
+  const baseY = opts.baseY ?? 0;
   const depth = opts.depth ?? 0.6;
   return {
     id,
     kind: 'highWall',
-    box: box(-halfW, halfW, 0, 1.25, z, z + depth),
+    box: box(cx - halfW, cx + halfW, baseY, baseY + 1.25, z, z + depth),
     damage: 1,
     blocksPlayers: true,
     ...(opts.moveAxis !== undefined ? { moveAxis: opts.moveAxis } : {}),
@@ -115,26 +188,81 @@ function highWall(
   };
 }
 
+function sideHighWall(
+  id: string,
+  x: number,
+  minZ: number,
+  maxZ: number,
+  baseY: number = 0,
+  thicknessX: number = 0.65,
+): BarrierDef {
+  return {
+    id,
+    kind: 'highWall',
+    box: box(x, x + thicknessX, baseY, baseY + 1.22, minZ, maxZ),
+    damage: 1,
+    blocksPlayers: true,
+  };
+}
+
+function slidingGateX(
+  id: string,
+  z: number,
+  centerX: number,
+  halfWidth: number,
+  moveAmplitude: number,
+  moveSpeed: number,
+  movePhase: number = 0,
+  baseY: number = 0,
+): BarrierDef {
+  return {
+    id,
+    kind: 'wall',
+    box: box(centerX - halfWidth, centerX + halfWidth, baseY, baseY + 2.2, z, z + 0.7),
+    damage: 1,
+    blocksPlayers: true,
+    moveAxis: 'x',
+    moveAmplitude,
+    moveSpeed,
+    movePhase,
+  };
+}
+
 function narrowGate(
   idPrefix: string,
   z: number,
   gapWidth: number,
   halfDeckWidth: number = 4.6,
   baseY: number = 0,
+  centerX: number = 0,
 ): readonly BarrierDef[] {
   const halfGap = gapWidth * 0.5;
   return [
     {
       id: `${idPrefix}-left`,
       kind: 'wall',
-      box: box(-halfDeckWidth, -halfGap, baseY, baseY + 2.6, z, z + 1.0),
+      box: box(
+        centerX - halfDeckWidth,
+        centerX - halfGap,
+        baseY,
+        baseY + 2.6,
+        z,
+        z + 1.0,
+      ),
       damage: 1,
       blocksPlayers: true,
     },
     {
       id: `${idPrefix}-right`,
       kind: 'wall',
-      box: box(halfGap, halfDeckWidth, baseY, baseY + 2.6, z, z + 1.0),
+      box: box(
+        centerX + halfGap,
+        centerX + halfDeckWidth,
+        baseY,
+        baseY + 2.6,
+        z,
+        z + 1.0,
+      ),
       damage: 1,
       blocksPlayers: true,
     },
@@ -161,24 +289,26 @@ function tiltGate(
   idPrefix: string,
   z: number,
   flipped: boolean = false,
+  centerX: number = 0,
+  baseY: number = 0,
 ): readonly BarrierDef[] {
-  const lowMinX = flipped ? -4.6 : 0.9;
-  const lowMaxX = flipped ? -0.9 : 4.6;
-  const highMinX = flipped ? 0.9 : -4.6;
-  const highMaxX = flipped ? 4.6 : -0.9;
+  const lowMinX = flipped ? centerX - 4.6 : centerX + 0.9;
+  const lowMaxX = flipped ? centerX - 0.9 : centerX + 4.6;
+  const highMinX = flipped ? centerX + 0.9 : centerX - 4.6;
+  const highMaxX = flipped ? centerX + 4.6 : centerX - 0.9;
 
   return [
     {
       id: `${idPrefix}-low`,
       kind: 'lowGap',
-      box: box(lowMinX, lowMaxX, 0.95, 2.6, z, z + 0.6),
+      box: box(lowMinX, lowMaxX, baseY + 0.95, baseY + 2.6, z, z + 0.6),
       damage: 1,
       blocksPlayers: false,
     },
     {
       id: `${idPrefix}-high`,
       kind: 'highWall',
-      box: box(highMinX, highMaxX, 0, 1.25, z, z + 0.6),
+      box: box(highMinX, highMaxX, baseY, baseY + 1.25, z, z + 0.6),
       damage: 1,
       blocksPlayers: false,
     },
@@ -191,11 +321,21 @@ function candyPiston(
   moveSpeed: number,
   movePhase: number = 0,
   moveAmplitude: number = 0.75,
+  centerX: number = 0,
+  halfWidth: number = 4.6,
+  baseY: number = 0,
 ): BarrierDef {
   return {
     id,
     kind: 'lowGap',
-    box: box(-4.6, 4.6, 1.45, 3.05, z, z + 0.8),
+    box: box(
+      centerX - halfWidth,
+      centerX + halfWidth,
+      baseY + 1.45,
+      baseY + 3.05,
+      z,
+      z + 0.8,
+    ),
     damage: 1,
     blocksPlayers: false,
     moveAxis: 'y',
@@ -213,14 +353,15 @@ function verticalElevator(
   toY: number,
   speed: number,
   phase: number = 0,
-  halfWidth: number = 4.2,
+  minX: number = -4.2,
+  maxX: number = 4.2,
 ): MovingPlatformDef {
   const midY = (fromY + toY) * 0.5;
   const amplitude = Math.abs(toY - fromY) * 0.5;
   return {
     id,
     surface: 'wood',
-    baseBox: box(-halfWidth, halfWidth, midY - 0.6, midY, minZ, maxZ),
+    baseBox: box(minX, maxX, midY - 0.6, midY, minZ, maxZ),
     axis: 'y',
     amplitude,
     speed,
@@ -236,13 +377,43 @@ function horizontalMover(
   speed: number,
   phase: number = 0,
   topY: number = 0,
+  centerX: number = 0,
   halfWidth: number = 3.2,
 ): MovingPlatformDef {
   return {
     id,
     surface: 'wood',
-    baseBox: box(-halfWidth, halfWidth, topY - 0.6, topY, minZ, maxZ),
+    baseBox: box(
+      centerX - halfWidth,
+      centerX + halfWidth,
+      topY - 0.6,
+      topY,
+      minZ,
+      maxZ,
+    ),
     axis: 'x',
+    amplitude,
+    speed,
+    phase,
+  };
+}
+
+function longitudinalFerry(
+  id: string,
+  minX: number,
+  maxX: number,
+  baseMinZ: number,
+  baseMaxZ: number,
+  amplitude: number,
+  speed: number,
+  phase: number = 0,
+  topY: number = 0,
+): MovingPlatformDef {
+  return {
+    id,
+    surface: 'wood',
+    baseBox: box(minX, maxX, topY - 0.6, topY, baseMinZ, baseMaxZ),
+    axis: 'z',
     amplitude,
     speed,
     phase,
@@ -256,11 +427,12 @@ function windZone(
   forceX: number,
   phaseOffsetSec: number = 0,
   baseY: number = 0,
-  halfWidth: number = 4.2,
+  minX: number = -4.2,
+  maxX: number = 4.2,
 ): WindZoneDef {
   return {
     id,
-    box: box(-halfWidth, halfWidth, baseY, baseY + 3.0, minZ, maxZ),
+    box: box(minX, maxX, baseY, baseY + 3.0, minZ, maxZ),
     forceX,
     periodSec: 5.5,
     warnDurationSec: 1.5,
@@ -296,6 +468,7 @@ function spinner(
   centerZ: number,
   angularSpeed: number,
   opts: {
+    centerX?: number;
     centerY?: number;
     halfLength?: number;
     halfHeight?: number;
@@ -304,7 +477,7 @@ function spinner(
 ): SpinnerDef {
   return {
     id,
-    centerX: 0,
+    centerX: opts.centerX ?? 0,
     centerY: opts.centerY ?? 0.65,
     centerZ,
     halfLength: opts.halfLength ?? 3.2,
@@ -321,6 +494,7 @@ interface StageSpec {
   readonly startZ: number;
   readonly endZ: number;
   readonly spawnY?: number;
+  readonly centerX?: number;
 }
 
 function buildStagesAndCheckpoints(specs: readonly StageSpec[]): {
@@ -335,67 +509,290 @@ function buildStagesAndCheckpoints(specs: readonly StageSpec[]): {
   }));
   const checkpoints: CheckpointDef[] = specs.map((s, idx) => {
     const spawnY = s.spawnY ?? 0;
-    const spawnZ = s.startZ === 0 ? 1.5 : s.startZ + 0.5;
+    const cx = s.centerX ?? 0;
+    const spawnZ = s.startZ === 0 ? 1.5 : s.startZ + 0.8;
     return {
       index: idx,
       stageNumber: idx + 1,
       stageName: s.name,
       triggerZ: s.startZ,
-      p1Spawn: { x: -1.6, y: spawnY, z: spawnZ },
-      p2Spawn: { x: 1.6, y: spawnY, z: spawnZ },
+      p1Spawn: { x: cx - 1.6, y: spawnY, z: spawnZ },
+      p2Spawn: { x: cx + 1.6, y: spawnY, z: spawnZ },
     };
   });
   return { stages, checkpoints };
 }
 
-/** Visual color themes for the three Glass Carry map packs. */
-export const GLASS_MAP_THEMES: Readonly<
-  Record<'cabin_bridge' | 'sky_scaffold' | 'candy_factory', GlassMapTheme>
-> = {
-  cabin_bridge: {
-    id: 'cabin_bridge',
-    skyHex: '#0d1b2e',
-    fogHex: '#12233b',
-    abyssHex: '#0a1526',
-    deckPrimaryHex: '#8c5633',
-    deckStripeHex: '#724326',
-    curbHex: '#57331d',
+/** 15 unique atmospheric color palettes across the 3 Glass Carry map packs (5 per pack). */
+export const GLASS_LEVEL_THEMES: Readonly<Record<string, GlassMapTheme>> = {
+  // --- MAP PACK 1: CABIN BRIDGE (Snowy Pine & Timber) ---
+  'cabin_bridge:1': {
+    id: 'cabin_1',
+    biome: 'cabin_bridge',
+    skyHex: '#172b45',
+    fogHex: '#1f3758',
+    abyssHex: '#0d192b',
+    deckPrimaryHex: '#935c38',
+    deckStripeHex: '#7a492a',
+    curbHex: '#5c361e',
     hazardPrimaryHex: '#facc15',
     hazardStripeHex: '#1e293b',
     lanternCoolHex: '#38bdf8',
     lanternWarmHex: '#fde047',
-    ambientLightHex: '#bfdbfe',
-    sunLightHex: '#fff3d6',
+    ambientLightHex: '#dbeafe',
+    sunLightHex: '#fff5dc',
   },
-  sky_scaffold: {
-    id: 'sky_scaffold',
-    skyHex: '#261835',
-    fogHex: '#331e42',
-    abyssHex: '#160d24',
-    deckPrimaryHex: '#b45309',
-    deckStripeHex: '#475569',
-    curbHex: '#1e293b',
-    hazardPrimaryHex: '#fbbf24',
-    hazardStripeHex: '#111827',
-    lanternCoolHex: '#60a5fa',
-    lanternWarmHex: '#fb923c',
+  'cabin_bridge:2': {
+    id: 'cabin_2',
+    biome: 'cabin_bridge',
+    skyHex: '#1c446e',
+    fogHex: '#255585',
+    abyssHex: '#0d2642',
+    deckPrimaryHex: '#7c5338',
+    deckStripeHex: '#60402b',
+    curbHex: '#432d20',
+    hazardPrimaryHex: '#38bdf8',
+    hazardStripeHex: '#0f172a',
+    lanternCoolHex: '#67e8f9',
+    lanternWarmHex: '#fef08a',
+    ambientLightHex: '#e0f2fe',
+    sunLightHex: '#ffffff',
+  },
+  'cabin_bridge:3': {
+    id: 'cabin_3',
+    biome: 'cabin_bridge',
+    skyHex: '#3b203f',
+    fogHex: '#52294a',
+    abyssHex: '#1e1026',
+    deckPrimaryHex: '#a15a34',
+    deckStripeHex: '#824322',
+    curbHex: '#4f2714',
+    hazardPrimaryHex: '#fb923c',
+    hazardStripeHex: '#27121e',
+    lanternCoolHex: '#fdba74',
+    lanternWarmHex: '#fde047',
     ambientLightHex: '#fed7aa',
     sunLightHex: '#ffedd5',
   },
-  candy_factory: {
-    id: 'candy_factory',
-    skyHex: '#1f1135',
-    fogHex: '#2c1648',
-    abyssHex: '#140924',
+  'cabin_bridge:4': {
+    id: 'cabin_4',
+    biome: 'cabin_bridge',
+    skyHex: '#09111f',
+    fogHex: '#0f1b2e',
+    abyssHex: '#050a14',
+    deckPrimaryHex: '#6f4225',
+    deckStripeHex: '#54301a',
+    curbHex: '#3a2010',
+    hazardPrimaryHex: '#fbbf24',
+    hazardStripeHex: '#111827',
+    lanternCoolHex: '#fb923c',
+    lanternWarmHex: '#fef08a',
+    ambientLightHex: '#93c5fd',
+    sunLightHex: '#fed7aa',
+  },
+  'cabin_bridge:5': {
+    id: 'cabin_5',
+    biome: 'cabin_bridge',
+    skyHex: '#071d24',
+    fogHex: '#0d3138',
+    abyssHex: '#041117',
+    deckPrimaryHex: '#5c4132',
+    deckStripeHex: '#422e23',
+    curbHex: '#2b1e17',
+    hazardPrimaryHex: '#2dd4bf',
+    hazardStripeHex: '#0f172a',
+    lanternCoolHex: '#34d399',
+    lanternWarmHex: '#67e8f9',
+    ambientLightHex: '#a7f3d0',
+    sunLightHex: '#cffafe',
+  },
+
+  // --- MAP PACK 2: SKY SCAFFOLD (Steel, Cranes & High-Altitude) ---
+  'sky_scaffold:1': {
+    id: 'sky_1',
+    biome: 'sky_scaffold',
+    skyHex: '#1a2d42',
+    fogHex: '#243c54',
+    abyssHex: '#0f1b2b',
+    deckPrimaryHex: '#c2650c',
+    deckStripeHex: '#64748b',
+    curbHex: '#1e293b',
+    hazardPrimaryHex: '#fbbf24',
+    hazardStripeHex: '#111827',
+    lanternCoolHex: '#38bdf8',
+    lanternWarmHex: '#fb923c',
+    ambientLightHex: '#e0f2fe',
+    sunLightHex: '#fff7ed',
+  },
+  'sky_scaffold:2': {
+    id: 'sky_2',
+    biome: 'sky_scaffold',
+    skyHex: '#3f1926',
+    fogHex: '#572230',
+    abyssHex: '#210c14',
+    deckPrimaryHex: '#b45309',
+    deckStripeHex: '#475569',
+    curbHex: '#1c1917',
+    hazardPrimaryHex: '#f97316',
+    hazardStripeHex: '#18181b',
+    lanternCoolHex: '#fda4af',
+    lanternWarmHex: '#fde047',
+    ambientLightHex: '#fecdd3',
+    sunLightHex: '#fed7aa',
+  },
+  'sky_scaffold:3': {
+    id: 'sky_3',
+    biome: 'sky_scaffold',
+    skyHex: '#0a0f1d',
+    fogHex: '#11182b',
+    abyssHex: '#050811',
+    deckPrimaryHex: '#9a3412',
+    deckStripeHex: '#334155',
+    curbHex: '#0f172a',
+    hazardPrimaryHex: '#fde047',
+    hazardStripeHex: '#111827',
+    lanternCoolHex: '#60a5fa',
+    lanternWarmHex: '#fde047',
+    ambientLightHex: '#cbd5e1',
+    sunLightHex: '#fef08a',
+  },
+  'sky_scaffold:4': {
+    id: 'sky_4',
+    biome: 'sky_scaffold',
+    skyHex: '#263242',
+    fogHex: '#364659',
+    abyssHex: '#161e29',
+    deckPrimaryHex: '#d97706',
+    deckStripeHex: '#52525b',
+    curbHex: '#27272a',
+    hazardPrimaryHex: '#fbbf24',
+    hazardStripeHex: '#18181b',
+    lanternCoolHex: '#7dd3fc',
+    lanternWarmHex: '#fb923c',
+    ambientLightHex: '#e2e8f0',
+    sunLightHex: '#ffffff',
+  },
+  'sky_scaffold:5': {
+    id: 'sky_5',
+    biome: 'sky_scaffold',
+    skyHex: '#1c1136',
+    fogHex: '#2a184f',
+    abyssHex: '#0e081f',
+    deckPrimaryHex: '#ca8a04',
+    deckStripeHex: '#4338ca',
+    curbHex: '#1e1b4b',
+    hazardPrimaryHex: '#fb923c',
+    hazardStripeHex: '#111827',
+    lanternCoolHex: '#a78bfa',
+    lanternWarmHex: '#fde047',
+    ambientLightHex: '#ddd6fe',
+    sunLightHex: '#ffedd5',
+  },
+
+  // --- MAP PACK 3: CANDY FACTORY (Conveyors, Pistons & Neon Sugar) ---
+  'candy_factory:1': {
+    id: 'candy_1',
+    biome: 'candy_factory',
+    skyHex: '#381938',
+    fogHex: '#4f234c',
+    abyssHex: '#210c21',
     deckPrimaryHex: '#f472b6',
     deckStripeHex: '#fbcfe8',
-    curbHex: '#a855f7',
+    curbHex: '#9d174d',
     hazardPrimaryHex: '#5eead4',
     hazardStripeHex: '#831843',
     lanternCoolHex: '#5eead4',
     lanternWarmHex: '#fde047',
-    ambientLightHex: '#fbcfe8',
+    ambientLightHex: '#fce7f3',
     sunLightHex: '#fef3c7',
+  },
+  'candy_factory:2': {
+    id: 'candy_2',
+    biome: 'candy_factory',
+    skyHex: '#0f303b',
+    fogHex: '#164552',
+    abyssHex: '#081b24',
+    deckPrimaryHex: '#2dd4bf',
+    deckStripeHex: '#cffafe',
+    curbHex: '#0f766e',
+    hazardPrimaryHex: '#f472b6',
+    hazardStripeHex: '#134e4a',
+    lanternCoolHex: '#67e8f9',
+    lanternWarmHex: '#f9a8d4',
+    ambientLightHex: '#ccfbf1',
+    sunLightHex: '#ecfeff',
+  },
+  'candy_factory:3': {
+    id: 'candy_3',
+    biome: 'candy_factory',
+    skyHex: '#24120c',
+    fogHex: '#381c13',
+    abyssHex: '#140905',
+    deckPrimaryHex: '#b45309',
+    deckStripeHex: '#78350f',
+    curbHex: '#451a03',
+    hazardPrimaryHex: '#fbbf24',
+    hazardStripeHex: '#3f1708',
+    lanternCoolHex: '#fdba74',
+    lanternWarmHex: '#fef08a',
+    ambientLightHex: '#fed7aa',
+    sunLightHex: '#fef3c7',
+  },
+  'candy_factory:4': {
+    id: 'candy_4',
+    biome: 'candy_factory',
+    skyHex: '#190c38',
+    fogHex: '#261452',
+    abyssHex: '#0d0621',
+    deckPrimaryHex: '#a855f7',
+    deckStripeHex: '#e9d5ff',
+    curbHex: '#6b21a8',
+    hazardPrimaryHex: '#22d3ee',
+    hazardStripeHex: '#4c1d95',
+    lanternCoolHex: '#22d3ee',
+    lanternWarmHex: '#f472b6',
+    ambientLightHex: '#ede9fe',
+    sunLightHex: '#fae8ff',
+  },
+  'candy_factory:5': {
+    id: 'candy_5',
+    biome: 'candy_factory',
+    skyHex: '#231144',
+    fogHex: '#341a63',
+    abyssHex: '#110726',
+    deckPrimaryHex: '#ec4899',
+    deckStripeHex: '#a7f3d0',
+    curbHex: '#701a75',
+    hazardPrimaryHex: '#fde047',
+    hazardStripeHex: '#831843',
+    lanternCoolHex: '#5eead4',
+    lanternWarmHex: '#fde047',
+    ambientLightHex: '#fae8ff',
+    sunLightHex: '#fef9c3',
+  },
+};
+
+/** Legacy map-pack alias themes kept for backwards compatibility (`EventGlassAdapter`, tests). */
+export const GLASS_MAP_THEMES: Readonly<
+  Record<'cabin_bridge' | 'sky_scaffold' | 'candy_factory', GlassMapTheme>
+> = {
+  cabin_bridge: {
+    ...GLASS_LEVEL_THEMES['cabin_bridge:1'],
+    id: 'cabin_bridge',
+    biome: 'cabin_bridge',
+    deckPrimaryHex: '#8c5633',
+  },
+  sky_scaffold: {
+    ...GLASS_LEVEL_THEMES['sky_scaffold:1'],
+    id: 'sky_scaffold',
+    biome: 'sky_scaffold',
+    deckPrimaryHex: '#b45309',
+  },
+  candy_factory: {
+    ...GLASS_LEVEL_THEMES['candy_factory:1'],
+    id: 'candy_factory',
+    biome: 'candy_factory',
+    deckPrimaryHex: '#f472b6',
   },
 };
 
@@ -427,568 +824,612 @@ function makeCourse(
   };
 }
 
-const CABIN_1 = makeCourse(
-  GLASS_MAP_THEMES.cabin_bridge,
-  65,
-  [
-    { name: 'Cổng Gỗ Khởi Động', startZ: 0, endZ: 32 },
-    { name: 'Nước Rút Về Đích', startZ: 32, endZ: 65 },
-  ],
-  {
-    platforms: [deck('c1-main-bridge', -1.5, 69.0)],
-    barriers: [
-      lowGap('c1-low-1', 8.5),
-      highWall('c1-high-1', 16.0),
-      ...narrowGate('c1-gate-1', 24.0, 2.6),
-      lowGap('c1-low-2', 41.0),
-      highWall('c1-high-2', 51.0),
-    ],
-  },
-);
+// =====================================================================
+// MAP 1: CẦU GỖ CABIN TUYẾT — 5 Signature Courses
+// =====================================================================
 
-const CABIN_2 = makeCourse(
-  GLASS_MAP_THEMES.cabin_bridge,
-  90,
+// Cabin 1: Sương Sớm Cổng Gỗ — Straight intro deck + slight jog to finish
+const CABIN_1 = makeCourse(
+  GLASS_LEVEL_THEMES['cabin_bridge:1'],
+  68,
   [
-    { name: 'Cổng Gỗ Khởi Động', startZ: 0, endZ: 30 },
-    { name: 'Sàn Băng & Gió Đông', startZ: 30, endZ: 60 },
-    { name: 'Combo Về Đích', startZ: 60, endZ: 90 },
+    { name: 'Cổng Gỗ Sương Sớm', startZ: 0, endZ: 34, centerX: 0 },
+    { name: 'Nhịp Cầu Về Đích', startZ: 34, endZ: 68, centerX: 0 },
   ],
   {
     platforms: [
-      deck('c2-s1-wood', -1.5, 32.5),
-      deck('c2-s2-ice', 32.5, 58.5, { minX: -4.2, maxX: 4.2, surface: 'ice' }),
-      deck('c2-s3-wood', 58.5, 94.0),
+      deck('c1-s1-wood', -1.5, 39.0),
+      rectDeck('c1-s2-wide', -5.2, 5.2, 39.0, 72.0),
     ],
     barriers: [
-      lowGap('c2-s1-low', 8.0),
-      highWall('c2-s1-high', 15.0),
-      ...narrowGate('c2-s1-gate', 22.0, 2.3),
-      pillar('c2-s2-pil-1', 3.4, 4.1, 37.0),
-      pillar('c2-s2-pil-2', -4.1, -3.4, 41.5),
-      pillar('c2-s2-pil-3', -4.1, -3.4, 48.0),
-      pillar('c2-s2-pil-4', 3.4, 4.1, 53.0),
-      lowGap('c2-s3-low-1', 67.5),
-      highWall('c2-s3-high-1', 75.5),
-      lowGap('c2-s3-low-2', 82.5),
+      lowGap('c1-low-1', 9.0),
+      highWall('c1-high-1', 17.5),
+      ...narrowGate('c1-gate-1', 26.5, 2.6),
+      lowGap('c1-low-2', 44.0, 0, { minX: -5.2, maxX: 5.2 }),
+    ],
+    pendulums: [pendulum('c1-pend-1', 55.5, 1.35, 0)],
+  },
+);
+
+// Cabin 2: Hẻm Vực Hai Cầu — Iconic Twin-Rail Parallel Bridges separated by 1.8m abyss + ice rails
+const CABIN_2 = makeCourse(
+  GLASS_LEVEL_THEMES['cabin_bridge:2'],
+  92,
+  [
+    { name: 'Lên Cầu Đôi Vực Sâu', startZ: 0, endZ: 30, centerX: 0 },
+    { name: 'Đường Ray Băng Tách Đôi', startZ: 30, endZ: 62, centerX: 0 },
+    { name: 'Gió Đông Hội Tụ', startZ: 62, endZ: 92, centerX: 0 },
+  ],
+  {
+    platforms: [
+      deck('c2-entry', -1.5, 9.0),
+      ...twinRails('c2-twin-wood', 9.0, 31.0, {
+        surfaceLeft: 'wood',
+        surfaceRight: 'wood',
+      }),
+      deck('c2-mid-hub', 31.0, 36.0),
+      ...twinRails('c2-twin-ice', 36.0, 61.0, {
+        surfaceLeft: 'ice',
+        surfaceRight: 'ice',
+      }),
+      deck('c2-finish-wood', 61.0, 96.0),
+    ],
+    barriers: [
+      lowGap('c2-twin-low-1', 16.5),
+      highWall('c2-twin-high-l', 24.5, { centerX: -2.1, halfWidth: 0.9 }),
+      highWall('c2-twin-high-r', 24.5, { centerX: 2.1, halfWidth: 0.9 }),
+      pillar('c2-ice-pil-l', -3.3, -2.6, 44.0),
+      pillar('c2-ice-pil-r', 2.6, 3.3, 52.5),
+      lowGap('c2-end-low', 71.0),
+      ...narrowGate('c2-end-gate', 81.0, 2.3),
     ],
     windZones: [
-      windZone('c2-wind-1', 34.0, 44.0, 8.0, 0),
-      windZone('c2-wind-2', 46.0, 56.0, -8.0, 2.75),
+      windZone('c2-wind-1', 39.0, 58.0, 7.8, 0),
+      windZone('c2-wind-2', 66.0, 77.0, -8.5, 2.4),
     ],
   },
 );
 
+// Cabin 3: Khúc Cua Rừng Thông — Sunset Wide S-Curve (x: 0 -> +7.0 -> -7.0 -> 0)
 const CABIN_3 = makeCourse(
-  GLASS_MAP_THEMES.cabin_bridge,
-  110,
+  GLASS_LEVEL_THEMES['cabin_bridge:3'],
+  112,
   [
-    { name: 'Khởi Động Rào Gỗ', startZ: 0, endZ: 36 },
-    { name: 'Xưởng Búa & Trụ Xoay', startZ: 36, endZ: 74 },
-    { name: 'Bệ Bay Qua Vực', startZ: 74, endZ: 110 },
+    { name: 'Nhánh Rẽ Hoàng Hôn', startZ: 0, endZ: 38, centerX: 0 },
+    { name: 'Cầu Ngang Sườn Núi', startZ: 38, endZ: 76, centerX: 7.0 },
+    { name: 'Vòng S Về Đích', startZ: 76, endZ: 112, centerX: -7.0 },
   ],
   {
     platforms: [
-      deck('c3-s1-wood', -1.5, 38.0),
-      deck('c3-s2-wood', 38.0, 79.0),
-      deck('c3-s3-finish', 94.3, 114.0, { minX: -4.8, maxX: 4.8 }),
+      rectDeck('c3-start', -4.6, 4.6, -1.5, 24.0),
+      // Turn +90 deg East out to centerX = +7.0
+      rectDeck('c3-east-arm', -4.0, 11.2, 24.0, 31.0),
+      rectDeck('c3-east-run', 2.6, 11.4, 31.0, 56.0),
+      // Sweep all the way West across horizontal ferry to centerX = -7.0
+      rectDeck('c3-west-dock', -11.4, 1.5, 57.1, 64.0),
+      rectDeck('c3-west-run', -11.4, -2.6, 64.0, 88.0),
+      // Rejoin back to center track for finish
+      rectDeck('c3-return-arm', -11.4, 4.8, 88.0, 95.0),
+      rectDeck('c3-finish', -4.8, 4.8, 95.0, 116.0),
     ],
     movingPlatforms: [
-      horizontalMover('c3-s3-mover-1', 80.1, 86.1, 1.5, 1.0, 0),
-      horizontalMover('c3-s3-mover-2', 87.2, 93.2, 1.5, 1.0, Math.PI),
+      horizontalMover('c3-ferry-mid', 50.0, 56.0, 2.0, 0.95, 0, 0, 2.5, 3.0),
     ],
     barriers: [
-      lowGap('c3-s1-low', 10.0),
-      highWall('c3-s1-high', 19.0),
-      lowGap('c3-s1-low-2', 28.0),
-      highWall('c3-s3-high', 101.5),
+      lowGap('c3-s1-low', 12.0),
+      sideHighWall('c3-east-wall', 3.5, 24.2, 30.8, 0),
+      lowGap('c3-east-low', 44.5, 0, { minX: 2.6, maxX: 11.4 }),
+      highWall('c3-west-high', 71.0, { centerX: -7.0, halfWidth: 1.2 }),
+      sideLowGap('c3-return-low', -3.0, 88.2, 94.8, 0),
     ],
     pendulums: [
-      pendulum('c3-pend-1', 46.0, 1.6, 0),
-      pendulum('c3-pend-2', 56.0, 1.6, Math.PI),
-    ],
-    spinners: [
-      spinner('c3-spin-1', 66.0, 1.05),
+      pendulum('c3-pend-east', 49.0, 1.65, 0, 0, 7.0),
+      pendulum('c3-pend-west', 81.5, 1.65, Math.PI, 0, -7.0),
+      pendulum('c3-pend-fin', 103.5, 1.75, Math.PI * 0.5, 0, 0),
     ],
   },
 );
 
+// Cabin 4: Cầu Treo Đêm Lồng Đèn — Multi-tier climb (0 -> +1.8 -> +3.4) + Longitudinal axis:'z' Ferry Ride under low beams
 const CABIN_4 = makeCourse(
-  GLASS_MAP_THEMES.cabin_bridge,
-  130,
+  GLASS_LEVEL_THEMES['cabin_bridge:4'],
+  132,
   [
-    { name: 'Sàn Băng Gió Mạnh', startZ: 0, endZ: 32 },
-    { name: 'Rào Di Động & Cổng Hẹp', startZ: 32, endZ: 64 },
-    { name: 'Cầu Lồng Đèn & Búa Lắc', startZ: 64, endZ: 98 },
-    { name: 'Bệ Bay Về Đích', startZ: 98, endZ: 130 },
+    { name: 'Thang Lên Cầu Treo', startZ: 0, endZ: 32, spawnY: 0 },
+    { name: 'Cầu Đêm Lồng Đèn', startZ: 32, endZ: 64, spawnY: 1.8 },
+    { name: 'Phà Gỗ Trên Vực', startZ: 64, endZ: 98, spawnY: 3.4 },
+    { name: 'Hạ Tầng Đích Sáng', startZ: 98, endZ: 132, spawnY: 0 },
   ],
   {
     platforms: [
-      deck('c4-s1-start', -1.5, 5.0),
-      deck('c4-s1-ice', 5.0, 31.0, { minX: -4.2, maxX: 4.2, surface: 'ice' }),
-      deck('c4-s2-wood', 31.0, 66.5),
-      deck('c4-s3-cat-left', 66.5, 83.0, { minX: -3.6, maxX: 2.2 }),
-      deck('c4-s3-cat-right', 82.2, 102.0, { minX: -2.2, maxX: 3.6 }),
-      deck('c4-s4-finish', 119.9, 134.0, { minX: -4.8, maxX: 4.8 }),
+      deck('c4-s1-low', -1.5, 23.0),
+      deck('c4-s2-high', 30.8, 53.5, { topY: 1.8 }),
+      deck('c4-s3-high-dock', 61.3, 66.5, { topY: 3.4 }),
+      // Drop-down step from y=3.4 -> y=1.7 -> y=0
+      deck('c4-drop-mid', 91.2, 97.0, { topY: 1.7 }),
+      deck('c4-s4-low', 97.8, 136.0, { minX: -4.8, maxX: 4.8 }),
     ],
     movingPlatforms: [
-      horizontalMover('c4-s4-mover-1', 103.1, 107.6, 1.7, 1.1, 0),
-      horizontalMover('c4-s4-mover-2', 108.7, 113.2, 1.7, 1.1, Math.PI),
-      horizontalMover('c4-s4-mover-3', 114.3, 118.8, 1.7, 1.1, Math.PI * 0.5),
+      verticalElevator('c4-elev-1', 23.8, 30.0, 0, 1.8, 1.25),
+      verticalElevator('c4-elev-2', 54.3, 60.5, 1.8, 3.4, 1.25, Math.PI * 0.5),
+      // Longitudinal Z ferry gliding between z=67.6..90.1 at topY=3.4!
+      longitudinalFerry('c4-z-ferry', -4.0, 4.0, 74.5, 83.2, 6.9, 0.72, -Math.PI * 0.5, 3.4),
     ],
     barriers: [
-      pillar('c4-s1-pil-1', 3.4, 4.1, 11.0),
-      pillar('c4-s1-pil-2', -4.1, -3.4, 21.0),
-      lowGap('c4-s2-mov-low', 40.0, 0, {
+      highWall('c4-s1-high', 11.0),
+      ...narrowGate('c4-s2-gate', 39.0, 2.3, 4.6, 1.8),
+      highWall('c4-s2-high', 48.0, { baseY: 1.8 }),
+      // Overhead beam positioned above the Z-ferry midpoint so both players crouch mid-cruise
+      lowGap('c4-ferry-duck', 78.5, 3.4, { minX: -4.4, maxX: 4.4 }),
+      lowGap('c4-s4-low-1', 109.0),
+      ...narrowGate('c4-s4-gate', 120.0, 2.2),
+    ],
+    windZones: [
+      windZone('c4-wind-high', 40.0, 51.0, 8.8, 0, 1.8),
+    ],
+    spinners: [
+      spinner('c4-spin-low', 114.5, 1.15, { centerY: 0.65 }),
+    ],
+  },
+);
+
+// Cabin 5: Đỉnh Bão Tuyết Cực Quang — 5-Act Aurora Finale
+const CABIN_5 = makeCourse(
+  GLASS_LEVEL_THEMES['cabin_bridge:5'],
+  152,
+  [
+    { name: 'Hẻm Vực Cực Quang', startZ: 0, endZ: 30, centerX: 0 },
+    { name: 'Cầu Ngang Bão Đông', startZ: 30, endZ: 60, centerX: 6.8 },
+    { name: 'Tháp Búa Trên Không', startZ: 60, endZ: 92, spawnY: 1.8, centerX: 6.8 },
+    { name: 'Sàn Băng Cực Quang', startZ: 92, endZ: 126, spawnY: 1.8, centerX: 0 },
+    { name: 'Đỉnh Bão Về Đích', startZ: 126, endZ: 152, spawnY: 0, centerX: 0 },
+  ],
+  {
+    platforms: [
+      deck('c5-start', -1.5, 8.0),
+      ...twinRails('c5-twin-abyss', 8.0, 25.0),
+      // Dog-leg right turn to x = +6.8
+      rectDeck('c5-turn-east', -3.6, 10.8, 25.0, 32.5),
+      rectDeck('c5-east-lower', 2.4, 11.2, 32.5, 52.0),
+      rectDeck('c5-east-upper', 2.4, 11.2, 59.8, 86.0, { topY: 1.8 }),
+      // S-curve back left across to center x = 0 on ice
+      rectDeck('c5-return-west', -4.2, 11.2, 86.0, 93.0, { topY: 1.8 }),
+      deck('c5-high-ice', 93.0, 118.0, { minX: -4.2, maxX: 4.2, topY: 1.8, surface: 'ice' }),
+      // Stepped jump down to icy finale
+      deck('c5-drop-step', 119.2, 124.0, { minX: -4.2, maxX: 4.2, topY: 0.9 }),
+      deck('c5-finish', 125.1, 156.0, { minX: -4.8, maxX: 4.8 }),
+    ],
+    movingPlatforms: [
+      verticalElevator('c5-elev-east', 52.8, 59.0, 0, 1.8, 1.35, 0, 2.8, 10.8),
+    ],
+    barriers: [
+      sideLowGap('c5-side-low', 3.0, 25.2, 32.2, 0),
+      lowGap('c5-east-mov-low', 42.0, 0, {
+        minX: 2.4,
+        maxX: 11.2,
         moveAxis: 'z',
         moveAmplitude: 1.4,
-        moveSpeed: 1.1,
-        movePhase: 0,
-      }),
-      highWall('c4-s2-mov-high', 48.5, {
-        moveAxis: 'z',
-        moveAmplitude: 1.3,
-        moveSpeed: 1.1,
-        movePhase: Math.PI,
-      }),
-      ...narrowGate('c4-s2-gate', 57.0, 2.2),
-      pillar('c4-s3-lantern-1', 1.5, 2.1, 72.0),
-      pillar('c4-s3-lantern-2', -2.1, -1.5, 89.0),
-    ],
-    windZones: [
-      windZone('c4-wind-1', 7.0, 17.0, 10.5, 0),
-      windZone('c4-wind-2', 19.0, 29.0, -10.5, 2.5),
-    ],
-    pendulums: [
-      pendulum('c4-pend-1', 77.0, 1.85, 0, 0, -0.7),
-      pendulum('c4-pend-2', 93.0, 1.85, Math.PI * 0.7, 0, 0.7),
-    ],
-  },
-);
-
-const CABIN_5 = makeCourse(
-  GLASS_MAP_THEMES.cabin_bridge,
-  145,
-  [
-    { name: 'Cổng Siêu Hẹp', startZ: 0, endZ: 28 },
-    { name: 'Bão Tuyết Sàn Băng', startZ: 28, endZ: 56 },
-    { name: 'Liên Hoàn Búa & Trụ', startZ: 56, endZ: 86 },
-    { name: 'Bệ So Le Vượt Vực', startZ: 86, endZ: 116 },
-    { name: 'Nước Rút Đỉnh Bão', startZ: 116, endZ: 145 },
-  ],
-  {
-    platforms: [
-      deck('c5-s1-wood', -1.5, 30.5),
-      deck('c5-s2-ice', 30.5, 55.0, { minX: -4.2, maxX: 4.2, surface: 'ice' }),
-      deck('c5-s3-wood', 55.0, 90.0),
-      deck('c5-s4-bridge', 107.9, 136.0),
-      deck('c5-s5-finish', 137.1, 149.0, { minX: -4.8, maxX: 4.8 }),
-    ],
-    movingPlatforms: [
-      horizontalMover('c5-s4-mover-1', 91.1, 95.6, 1.75, 1.15, 0),
-      horizontalMover('c5-s4-mover-2', 96.7, 101.2, 1.75, 1.15, Math.PI),
-      horizontalMover('c5-s4-mover-3', 102.3, 106.8, 1.75, 1.15, Math.PI * 0.5),
-    ],
-    barriers: [
-      lowGap('c5-s1-low', 8.0),
-      highWall('c5-s1-high', 14.5),
-      ...narrowGate('c5-s1-gate', 21.5, 2.15),
-      pillar('c5-s2-pil-1', 3.4, 4.1, 36.0),
-      pillar('c5-s2-pil-2', -4.1, -3.4, 45.0),
-      lowGap('c5-s5-mov-low', 122.5, 0, {
-        moveAxis: 'z',
-        moveAmplitude: 1.5,
         moveSpeed: 1.2,
-        movePhase: 0,
       }),
-      highWall('c5-s5-high', 130.5),
-    ],
-    windZones: [
-      windZone('c5-wind-1', 32.5, 42.0, 11.0, 0),
-      windZone('c5-wind-2', 44.0, 53.5, -11.0, 2.4),
-      windZone('c5-wind-3', 124.5, 134.5, 9.5, 1.0),
-    ],
-    pendulums: [
-      pendulum('c5-pend-1', 61.5, 2.0, 0),
-      pendulum('c5-pend-2', 68.5, 2.0, Math.PI),
-      pendulum('c5-pend-3', 75.5, 2.0, Math.PI * 0.5),
+      slidingGateX('c5-ice-door', 105.0, 0, 2.0, 2.2, 1.5, 0, 1.8),
+      highWall('c5-fin-high', 136.0),
+      ...narrowGate('c5-fin-gate', 144.0, 2.15),
     ],
     spinners: [
-      spinner('c5-spin-1', 82.0, 1.35),
+      spinner('c5-abyss-spin', 16.5, 1.25, { centerX: 0, centerY: 0.7, halfLength: 3.1 }),
+    ],
+    pendulums: [
+      pendulum('c5-east-pend-1', 69.0, 1.9, 0, 1.8, 6.8),
+      pendulum('c5-east-pend-2', 78.0, 1.9, Math.PI, 1.8, 6.8),
+    ],
+    windZones: [
+      windZone('c5-wind-ice', 96.0, 115.0, -10.5, 0, 1.8),
+      windZone('c5-wind-fin', 128.0, 142.0, 9.8, 1.5, 0),
     ],
   },
 );
 
+// =====================================================================
+// MAP 2: CÔNG TRƯỜNG CAO ỐC — 5 Signature Courses
+// =====================================================================
+
+// Sky 1: Giàn Giáo Bình Minh — Early vertical elevator to upper tier + fragile planks
 const SKY_1 = makeCourse(
-  GLASS_MAP_THEMES.sky_scaffold,
-  70,
+  GLASS_LEVEL_THEMES['sky_scaffold:1'],
+  72,
   [
-    { name: 'Giàn Giáo Tầng 1', startZ: 0, endZ: 35, spawnY: 0 },
-    { name: 'Sàn Thép Tầng Trên', startZ: 35, endZ: 70, spawnY: 1.6 },
+    { name: 'Thang Nâng Tầng Hạ', startZ: 0, endZ: 32, spawnY: 0 },
+    { name: 'Giàn Thép Tầng Hai', startZ: 32, endZ: 72, spawnY: 1.8 },
   ],
   {
     platforms: [
-      deck('s1-lower-start', -1.5, 10.0),
-      deck('s1-fragile-1', 11.0, 16.5, {
+      deck('s1-start', -1.5, 11.0),
+      deck('s1-frag-1', 12.1, 17.6, {
         fragile: { fallDelaySec: 2.0, respawnDelaySec: 3.0 },
       }),
-      deck('s1-lower-mid', 17.5, 27.5),
-      deck('s1-upper-mid', 34.5, 48.0, { topY: 1.6 }),
-      deck('s1-fragile-2', 49.1, 55.1, {
-        topY: 1.6,
+      deck('s1-pre-elev', 18.7, 23.0),
+      deck('s1-upper-a', 30.8, 49.0, { topY: 1.8 }),
+      deck('s1-frag-2', 50.1, 56.1, {
+        topY: 1.8,
         fragile: { fallDelaySec: 2.0, respawnDelaySec: 3.0 },
       }),
-      deck('s1-upper-finish', 56.2, 74.0, { minX: -4.8, maxX: 4.8, topY: 1.6 }),
+      deck('s1-finish', 57.2, 76.0, { minX: -4.8, maxX: 4.8, topY: 1.8 }),
     ],
     movingPlatforms: [
-      verticalElevator('s1-elev-1', 28.3, 33.8, 0, 1.6, 1.25),
+      verticalElevator('s1-elev-1', 23.8, 30.0, 0, 1.8, 1.25),
     ],
     barriers: [
-      highWall('s1-high-1', 21.0),
-      lowGap('s1-low-1', 42.0, 1.6),
+      highWall('s1-high-1', 6.5),
+      lowGap('s1-low-1', 39.5, 1.8),
+      highWall('s1-high-2', 64.0, { baseY: 1.8 }),
     ],
   },
 );
 
+// Sky 2: Sân Cần Cẩu Hoàng Hôn — Wide crimson steel arena + X-sliding steel doors + overhead cranes
 const SKY_2 = makeCourse(
-  GLASS_MAP_THEMES.sky_scaffold,
-  95,
+  GLASS_LEVEL_THEMES['sky_scaffold:2'],
+  98,
   [
-    { name: 'Cầu Ván Giòn Tầng 1', startZ: 0, endZ: 32 },
-    { name: 'Cần Cẩu Hoàng Hôn', startZ: 32, endZ: 64 },
-    { name: 'Dầm Thép Về Đích', startZ: 64, endZ: 95 },
+    { name: 'Cửa Thép Trượt Ngang', startZ: 0, endZ: 34 },
+    { name: 'Đảo Ván Giòn Hoàng Hôn', startZ: 34, endZ: 68 },
+    { name: 'Cặp Cần Cẩu Đỉnh Cao', startZ: 68, endZ: 98 },
   ],
   {
     platforms: [
-      deck('s2-d1', -1.5, 14.0),
-      deck('s2-fragile-1', 15.0, 21.0, {
-        fragile: { fallDelaySec: 1.7, respawnDelaySec: 3.0 },
+      rectDeck('s2-wide-1', -5.6, 5.6, -1.5, 36.0),
+      // Staggered fragile stepping island pair
+      rectDeck('s2-isl-l', -4.2, -0.8, 37.1, 44.0, {
+        fragile: { fallDelaySec: 1.8, respawnDelaySec: 2.8 },
       }),
-      deck('s2-d2', 22.0, 44.0),
-      deck('s2-fragile-2', 45.1, 51.1, {
-        fragile: { fallDelaySec: 1.7, respawnDelaySec: 3.0 },
+      rectDeck('s2-isl-r', 0.8, 4.2, 41.0, 48.0, {
+        fragile: { fallDelaySec: 1.8, respawnDelaySec: 2.8 },
       }),
-      deck('s2-d3', 52.2, 74.0),
-      deck('s2-fragile-3', 75.1, 81.1, {
-        fragile: { fallDelaySec: 1.7, respawnDelaySec: 3.0 },
+      deck('s2-mid-solid', 49.1, 56.0),
+      deck('s2-frag-3', 57.1, 63.1, {
+        fragile: { fallDelaySec: 1.7, respawnDelaySec: 2.8 },
       }),
-      deck('s2-finish', 82.2, 99.0, { minX: -4.8, maxX: 4.8 }),
+      rectDeck('s2-finish-arena', -5.4, 5.4, 64.2, 102.0),
     ],
     barriers: [
-      lowGap('s2-low-1', 8.0),
-      highWall('s2-high-1', 27.0),
-      lowGap('s2-low-2', 88.0),
+      slidingGateX('s2-slide-1', 12.0, 0, 2.4, 3.0, 1.4, 0),
+      slidingGateX('s2-slide-2', 24.0, 0, 2.4, 3.0, 1.4, Math.PI),
+      lowGap('s2-low-fin', 88.0, 0, { minX: -5.4, maxX: 5.4 }),
     ],
     spinners: [
-      spinner('s2-crane-1', 39.0, 1.1, { centerY: 1.65, halfHeight: 0.3 }),
-      spinner('s2-crane-2', 58.0, -1.15, { centerY: 1.65, halfHeight: 0.3 }),
+      spinner('s2-crane-1', 73.0, 1.15, { centerY: 1.65, halfHeight: 0.3, halfLength: 3.8 }),
+      spinner('s2-crane-2', 81.5, -1.2, { centerY: 1.65, halfHeight: 0.3, halfLength: 3.8 }),
     ],
   },
 );
 
+// Sky 3: Tháp Thang Máy Lệch Tầng — Floodlit Night 3-tier climb via Split Out-of-Phase Twin Elevators!
 const SKY_3 = makeCourse(
-  GLASS_MAP_THEMES.sky_scaffold,
-  115,
+  GLASS_LEVEL_THEMES['sky_scaffold:3'],
+  118,
   [
-    { name: 'Thang Nâng Tầng 1', startZ: 0, endZ: 38, spawnY: 0 },
-    { name: 'Gió Cao Tầng 2', startZ: 38, endZ: 76, spawnY: 1.8 },
-    { name: 'Cần Cẩu Đỉnh Tháp', startZ: 76, endZ: 115, spawnY: 3.4 },
+    { name: 'Thang Máy Lệch Pha 1', startZ: 0, endZ: 49, spawnY: 0 },
+    { name: 'Giàn Giáo Tầng Hai', startZ: 49, endZ: 72, spawnY: 1.8 },
+    { name: 'Cầu Đôi Tháp Đêm', startZ: 72, endZ: 118, spawnY: 3.4 },
   ],
   {
     platforms: [
-      deck('s3-tier0', -1.5, 29.0),
-      deck('s3-tier1-a', 37.0, 56.0, { topY: 1.8 }),
-      deck('s3-fragile-1', 57.1, 63.1, {
+      deck('s3-t0-start', -1.5, 16.0),
+      ...twinRails('s3-t1-rails', 24.4, 48.0, {
         topY: 1.8,
-        fragile: { fallDelaySec: 1.6, respawnDelaySec: 3.0 },
+        fragileLeft: { fallDelaySec: 1.8, respawnDelaySec: 3.0 },
       }),
-      deck('s3-tier1-b', 64.2, 68.5, { topY: 1.8 }),
-      deck('s3-tier2-a', 75.5, 96.0, { topY: 3.4 }),
-      deck('s3-fragile-2', 97.1, 102.5, {
+      deck('s3-t1-hub', 48.0, 62.0, { topY: 1.8 }),
+      deck('s3-t2-land', 70.4, 76.0, { minX: -4.2, maxX: 4.2, topY: 3.4 }),
+      ...twinRails('s3-t2-rails', 76.0, 98.0, {
         topY: 3.4,
-        fragile: { fallDelaySec: 1.6, respawnDelaySec: 3.0 },
+        fragileRight: { fallDelaySec: 1.8, respawnDelaySec: 3.0 },
       }),
-      deck('s3-tier2-finish', 103.6, 119.0, { minX: -4.8, maxX: 4.8, topY: 3.4 }),
+      deck('s3-t2-finish', 98.0, 122.0, { minX: -4.8, maxX: 4.8, topY: 3.4 }),
     ],
     movingPlatforms: [
-      verticalElevator('s3-elev-1', 29.8, 36.2, 0, 1.8, 1.2),
-      verticalElevator('s3-elev-2', 69.3, 74.7, 1.8, 3.4, 1.25, Math.PI * 0.5),
+      // Split out-of-phase elevators (phase 0 vs 0.65 -> max ΔY = 1.8 * sin(0.325) ≈ 0.57m!)
+      verticalElevator('s3-elev1-l', 16.8, 23.6, 0, 1.8, 1.25, 0, -3.3, -0.9),
+      verticalElevator('s3-elev1-r', 16.8, 23.6, 0, 1.8, 1.25, 0.65, 0.9, 3.3),
+      // Second split pair lifting 1.8 -> 3.4
+      verticalElevator('s3-elev2-l', 62.8, 69.6, 1.8, 3.4, 1.25, 0.65, -3.3, -0.9),
+      verticalElevator('s3-elev2-r', 62.8, 69.6, 1.8, 3.4, 1.25, 0, 0.9, 3.3),
     ],
     barriers: [
-      lowGap('s3-low-1', 9.0),
-      highWall('s3-high-1', 16.5),
-      ...narrowGate('s3-gate-1', 23.0, 2.25),
-      lowGap('s3-low-2', 45.0, 1.8),
+      lowGap('s3-low-t0', 9.0),
+      lowGap('s3-low-t1', 55.0, 1.8),
+      highWall('s3-high-t2', 105.0, { baseY: 3.4 }),
+    ],
+    spinners: [
+      spinner('s3-crane-t2', 87.0, 1.2, { centerX: 0, centerY: 3.4 + 1.65, halfHeight: 0.3 }),
+    ],
+  },
+);
+
+// Sky 4: Dầm Vuông Góc Chữ L — Dramatic 90-degree East L-bend sky girder + fierce crosswinds + sideways gates
+const SKY_4 = makeCourse(
+  GLASS_LEVEL_THEMES['sky_scaffold:4'],
+  136,
+  [
+    { name: 'Gió Tạt Dầm Thẳng', startZ: 0, endZ: 34, centerX: 0 },
+    { name: 'Cua Vuông 90° Phía Đông', startZ: 34, endZ: 70, centerX: 9.0 },
+    { name: 'Chuỗi Ván Siêu Giòn', startZ: 70, endZ: 104, centerX: 9.0 },
+    { name: 'Rẽ Ngược Về Đích', startZ: 104, endZ: 136, centerX: 0 },
+  ],
+  {
+    platforms: [
+      deck('s4-entry', -1.5, 22.0),
+      // Sharp 90 deg East girder to x = +9.0
+      rectDeck('s4-east-girder', -3.0, 13.4, 22.0, 29.0),
+      rectDeck('s4-east-corridor', 4.8, 13.2, 29.0, 62.0),
+      // Alternating fragile island sequence along East sky track (x = 9.0)
+      rectDeck('s4-frag-1', 5.2, 12.8, 63.1, 69.0, {
+        fragile: { fallDelaySec: 1.5, respawnDelaySec: 2.8 },
+      }),
+      rectDeck('s4-solid-cp3', 4.8, 13.2, 70.1, 76.0),
+      rectDeck('s4-frag-2', 5.2, 12.8, 77.1, 83.0, {
+        fragile: { fallDelaySec: 1.5, respawnDelaySec: 2.8 },
+      }),
+      rectDeck('s4-frag-3', 5.2, 12.8, 84.1, 90.0, {
+        fragile: { fallDelaySec: 1.5, respawnDelaySec: 2.8 },
+      }),
+      rectDeck('s4-east-turn-back', -4.2, 13.2, 91.1, 98.0),
+      // Back to center Z corridor
+      rectDeck('s4-finish', -4.8, 4.8, 98.0, 140.0),
+    ],
+    barriers: [
+      highWall('s4-high-1', 11.5),
+      sideLowGap('s4-east-side-low', 2.0, 22.2, 28.8, 0),
+      sideHighWall('s4-east-side-high', 6.5, 22.2, 28.8, 0),
+      lowGap('s4-east-low', 44.0, 0, { minX: 4.8, maxX: 13.2 }),
+      sideHighWall('s4-back-side-high', 3.5, 91.3, 97.8, 0),
+      slidingGateX('s4-fin-slide', 114.0, 0, 2.0, 2.4, 1.5, 0),
+      lowGap('s4-fin-low', 126.0),
     ],
     windZones: [
-      windZone('s3-wind-1', 42.0, 53.0, 8.5, 0, 1.8),
-      windZone('s3-wind-2', 80.0, 90.0, -8.5, 2.5, 3.4),
-    ],
-    spinners: [
-      spinner('s3-crane-1', 92.0, 1.2, { centerY: 3.4 + 1.65, halfHeight: 0.3 }),
-    ],
-  },
-);
-
-const SKY_4 = makeCourse(
-  GLASS_MAP_THEMES.sky_scaffold,
-  135,
-  [
-    { name: 'Ván Giòn Xen Bệ Bay', startZ: 0, endZ: 34 },
-    { name: 'Cần Cẩu Giàn Thép', startZ: 34, endZ: 68 },
-    { name: 'Bao Cát Lắc & Cần Cẩu', startZ: 68, endZ: 102 },
-    { name: 'Dầm Thép Cuối Tuyến', startZ: 102, endZ: 135 },
-  ],
-  {
-    platforms: [
-      deck('s4-d1', -1.5, 10.0),
-      deck('s4-fragile-1', 11.0, 16.5, {
-        fragile: { fallDelaySec: 1.5, respawnDelaySec: 3.0 },
-      }),
-      deck('s4-fragile-2', 23.2, 28.7, {
-        fragile: { fallDelaySec: 1.5, respawnDelaySec: 3.0 },
-      }),
-      deck('s4-d2', 29.8, 42.0),
-      deck('s4-fragile-3', 43.1, 48.6, {
-        fragile: { fallDelaySec: 1.5, respawnDelaySec: 3.0 },
-      }),
-      deck('s4-fragile-4', 55.3, 60.8, {
-        fragile: { fallDelaySec: 1.5, respawnDelaySec: 3.0 },
-      }),
-      deck('s4-d3', 61.9, 110.0),
-      deck('s4-finish', 122.3, 139.0, { minX: -4.8, maxX: 4.8 }),
-    ],
-    movingPlatforms: [
-      horizontalMover('s4-mover-1', 17.6, 22.1, 1.5, 1.1, 0),
-      horizontalMover('s4-mover-2', 49.7, 54.2, 1.5, 1.1, Math.PI),
-      horizontalMover('s4-mover-3', 111.1, 115.6, 1.6, 1.15, 0),
-      horizontalMover('s4-mover-4', 116.7, 121.2, 1.6, 1.15, Math.PI),
-    ],
-    barriers: [
-      lowGap('s4-low-1', 7.0),
-      highWall('s4-high-1', 32.0),
-      lowGap('s4-low-2', 128.0),
+      windZone('s4-wind-east', 36.0, 56.0, -9.8, 0, 0, 4.8, 13.2),
     ],
     pendulums: [
-      pendulum('s4-sandbag-1', 77.0, 1.8, 0),
-      pendulum('s4-sandbag-2', 86.0, 1.8, Math.PI),
+      pendulum('s4-pend-fin', 108.0, 1.85, 0),
     ],
     spinners: [
-      spinner('s4-crane-1', 39.0, 1.2, { centerY: 1.65, halfHeight: 0.3 }),
-      spinner('s4-crane-2', 95.0, -1.25, { centerY: 1.65, halfHeight: 0.3 }),
+      spinner('s4-crane-east', 51.0, 1.15, {
+        centerX: 9.0,
+        centerY: 1.65,
+        halfHeight: 0.3,
+        halfLength: 3.4,
+      }),
     ],
   },
 );
 
+// Sky 5: Bão Sét Nóc Chọc Trời — Penthouse Storm Climb (y=0 -> +2.2 -> +4.0) + Z-ferry + Twin Sky Rails
 const SKY_5 = makeCourse(
-  GLASS_MAP_THEMES.sky_scaffold,
-  150,
+  GLASS_LEVEL_THEMES['sky_scaffold:5'],
+  156,
   [
-    { name: 'Thang Nâng Tầng Hạ', startZ: 0, endZ: 30, spawnY: 0 },
-    { name: 'Gió Lốc Giàn Giáo', startZ: 30, endZ: 60, spawnY: 2.0 },
-    { name: 'Cần Cẩu Đối Nghịch', startZ: 60, endZ: 90, spawnY: 2.0 },
-    { name: 'Chuỗi Ván Siêu Giòn', startZ: 90, endZ: 120, spawnY: 3.8 },
-    { name: 'Dầm Hẹp Nóc Tòa Nhà', startZ: 120, endZ: 150, spawnY: 3.8 },
+    { name: 'Thang Thép Bão Đêm', startZ: 0, endZ: 30, spawnY: 0 },
+    { name: 'Cửa Trượt Đảo Giòn', startZ: 30, endZ: 62, spawnY: 2.2 },
+    { name: 'Ray Đôi Tầng Bốn Mét', startZ: 62, endZ: 94, spawnY: 4.0 },
+    { name: 'Phà Không Trung Cần Cẩu', startZ: 94, endZ: 128, spawnY: 4.0 },
+    { name: 'Bãi Đáp Trực Thăng', startZ: 128, endZ: 156, spawnY: 4.0 },
   ],
   {
     platforms: [
-      deck('s5-t0-a', -1.5, 12.0),
-      deck('s5-fragile-1', 13.0, 18.0, {
-        fragile: { fallDelaySec: 1.35, respawnDelaySec: 3.0 },
+      deck('s5-t0-start', -1.5, 16.0),
+      deck('s5-t1-a', 23.8, 37.0, { topY: 2.2 }),
+      deck('s5-t1-frag', 38.1, 44.1, {
+        topY: 2.2,
+        fragile: { fallDelaySec: 1.4, respawnDelaySec: 2.8 },
       }),
-      deck('s5-t0-b', 19.0, 23.0),
-      deck('s5-t1-a', 29.5, 44.0, { topY: 2.0 }),
-      deck('s5-fragile-2', 45.1, 50.1, {
-        topY: 2.0,
-        fragile: { fallDelaySec: 1.35, respawnDelaySec: 3.0 },
+      deck('s5-t1-b', 45.2, 52.0, { topY: 2.2 }),
+      deck('s5-t2-hub', 59.8, 70.0, { topY: 4.0 }),
+      ...twinRails('s5-t2-rails', 70.0, 92.0, {
+        topY: 4.0,
+        fragileLeft: { fallDelaySec: 1.5, respawnDelaySec: 2.8 },
       }),
-      deck('s5-t1-b', 51.2, 76.0, { topY: 2.0 }),
-      deck('s5-t2-a', 82.8, 97.0, { topY: 3.8 }),
-      deck('s5-fragile-3', 98.1, 103.1, {
-        topY: 3.8,
-        fragile: { fallDelaySec: 1.35, respawnDelaySec: 3.0 },
-      }),
-      deck('s5-fragile-4', 109.8, 114.8, {
-        topY: 3.8,
-        fragile: { fallDelaySec: 1.35, respawnDelaySec: 3.0 },
-      }),
-      deck('s5-t2-b', 115.9, 124.0, { topY: 3.8 }),
-      deck('s5-narrow-beam', 124.0, 141.0, { minX: -2.6, maxX: 2.6, topY: 3.8 }),
-      deck('s5-finish', 141.0, 154.0, { minX: -4.8, maxX: 4.8, topY: 3.8 }),
+      deck('s5-t2-pre-ferry', 92.0, 99.0, { minX: -4.2, maxX: 4.2, topY: 4.0 }),
+      deck('s5-t2-land', 120.5, 132.0, { minX: -4.2, maxX: 4.2, topY: 4.0 }),
+      rectDeck('s5-narrow-beam', -2.8, 2.8, 132.0, 146.0, { topY: 4.0 }),
+      rectDeck('s5-helipad', -4.8, 4.8, 146.0, 160.0, { topY: 4.0 }),
     ],
     movingPlatforms: [
-      verticalElevator('s5-elev-1', 23.8, 28.8, 0, 2.0, 1.3),
-      verticalElevator('s5-elev-2', 76.8, 82.0, 2.0, 3.8, 1.35, Math.PI * 0.5),
-      horizontalMover('s5-mover-1', 104.2, 108.7, 1.5, 1.2, 0, 3.8),
+      verticalElevator('s5-elev-1', 16.8, 23.0, 0, 2.2, 1.35),
+      verticalElevator('s5-elev-2', 52.8, 59.0, 2.2, 4.0, 1.35, Math.PI * 0.5),
+      // Longitudinal sky ferry at +4.0m
+      longitudinalFerry('s5-sky-ferry', -3.8, 3.8, 105.5, 113.8, 6.2, 0.8, -Math.PI * 0.5, 4.0),
     ],
     barriers: [
-      lowGap('s5-low-1', 7.0),
-      highWall('s5-high-1', 21.0),
-      lowGap('s5-low-2', 127.0, 3.8, { minX: -2.6, maxX: 2.6 }),
-    ],
-    windZones: [
-      windZone('s5-wind-1', 33.0, 42.0, 11.0, 0, 2.0),
-      windZone('s5-wind-2', 64.0, 74.0, -11.0, 2.2, 2.0),
-      windZone('s5-wind-3', 126.0, 138.0, 10.5, 1.0, 3.8, 2.6),
+      highWall('s5-high-0', 8.0),
+      slidingGateX('s5-slide-1', 33.5, 0, 2.1, 2.3, 1.55, 0, 2.2),
+      lowGap('s5-ferry-beam', 109.5, 4.0, { minX: -4.2, maxX: 4.2 }),
+      lowGap('s5-helipad-low', 139.0, 4.0, { minX: -2.8, maxX: 2.8 }),
     ],
     spinners: [
-      spinner('s5-crane-1', 56.0, 1.3, { centerY: 2.0 + 1.65, halfHeight: 0.3 }),
-      spinner('s5-crane-2', 68.0, -1.35, { centerY: 2.0 + 1.65, halfHeight: 0.3 }),
-      spinner('s5-crane-3', 134.0, 1.35, {
-        centerY: 3.8 + 1.65,
-        halfHeight: 0.3,
-        halfLength: 2.4,
-      }),
+      spinner('s5-crane-abyss', 84.0, 1.3, { centerX: 0, centerY: 4.0 + 1.65, halfHeight: 0.3 }),
+      spinner('s5-crane-end', 151.0, -1.35, { centerX: 0, centerY: 4.0 + 1.65, halfHeight: 0.3 }),
+    ],
+    windZones: [
+      windZone('s5-storm-wind', 132.5, 145.5, 10.2, 0, 4.0, -3.0, 3.0),
     ],
   },
 );
 
+// =====================================================================
+// MAP 3: XƯỞNG KẸO BĂNG CHUYỀN — 5 Signature Courses
+// =====================================================================
+
+// Candy 1: Dây Chuyền Kẹo Dẻo — Z-shaped conveyor turning +X + gentle piston
 const CANDY_1 = makeCourse(
-  GLASS_MAP_THEMES.candy_factory,
-  70,
+  GLASS_LEVEL_THEMES['candy_factory:1'],
+  72,
   [
-    { name: 'Băng Chuyền Kẹo Dẻo', startZ: 0, endZ: 35 },
-    { name: 'Piston Dập Kẹo Chậm', startZ: 35, endZ: 70 },
+    { name: 'Dây Chuyền Đẩy Tới', startZ: 0, endZ: 36, centerX: 0 },
+    { name: 'Cua Kẹo Ngang & Piston', startZ: 36, endZ: 72, centerX: 5.5 },
   ],
   {
     platforms: [
       deck('cf1-start', -1.5, 8.0),
-      deck('cf1-conv-1', 8.0, 21.0, { conveyorVz: 2.0 }),
-      deck('cf1-mid', 21.0, 42.0),
-      deck('cf1-conv-2', 42.0, 56.0, { conveyorVx: 2.0 }),
-      deck('cf1-finish', 56.0, 74.0, { minX: -4.8, maxX: 4.8 }),
+      deck('cf1-conv-fwd', 8.0, 24.0, { conveyorVz: 2.0 }),
+      // Turn +5.5 East along lateral belt!
+      rectDeck('cf1-conv-east', -4.6, 10.2, 24.0, 35.0, { conveyorVx: 2.0 }),
+      rectDeck('cf1-east-lane', 1.0, 10.2, 35.0, 62.0),
+      // Glide slightly back to center finish deck
+      rectDeck('cf1-back', -4.8, 10.2, 62.0, 76.0),
     ],
     barriers: [
-      lowGap('cf1-low-1', 26.0),
-      highWall('cf1-high-1', 31.0),
-      candyPiston('cf1-piston-1', 63.0, 1.4, 0, 0.75),
+      lowGap('cf1-low-1', 15.0),
+      candyPiston('cf1-piston-1', 45.0, 1.4, 0, 0.75, 5.6, 4.6),
+      highWall('cf1-high-1', 55.0, { centerX: 5.6, halfWidth: 1.2 }),
     ],
   },
 );
 
+// Candy 2: Đường Trượt Bạc Hà — Stage 1 Tilt Gate -> Stage 2 Opposing Twin-Rail Mint Conveyors -> Stage 3 Reversed Tilt!
 const CANDY_2 = makeCourse(
-  GLASS_MAP_THEMES.candy_factory,
-  95,
+  GLASS_LEVEL_THEMES['candy_factory:2'],
+  98,
   [
-    { name: 'Cổng Chéo Bạc Hà 1', startZ: 0, endZ: 32 },
-    { name: 'Băng Chuyền Ngược & Cổng Chéo 2', startZ: 32, endZ: 64 },
-    { name: 'Dây Chuyền Về Đích', startZ: 64, endZ: 95 },
+    { name: 'Cổng Chéo Bạc Hà (Q+E)', startZ: 0, endZ: 32 },
+    { name: 'Hai Băng Chuyền Ngược Chiều', startZ: 32, endZ: 64 },
+    { name: 'Cổng Nghiêng Về Đích', startZ: 64, endZ: 98 },
   ],
   {
     platforms: [
-      deck('cf2-s1-solid', -1.5, 16.0),
-      deck('cf2-s1-conv', 16.0, 28.0, { conveyorVz: 2.2 }),
-      deck('cf2-s2-solid-a', 28.0, 40.0),
-      deck('cf2-s2-conv-rev', 40.0, 56.0, { conveyorVz: -2.0 }),
-      deck('cf2-s2-finish', 56.0, 99.0, { minX: -4.8, maxX: 4.8 }),
+      deck('cf2-s1-mint', -1.5, 34.0),
+      // Opposing Twin-Rail Conveyors across open mint chasm!
+      ...twinRails('cf2-oppose', 34.0, 61.0, {
+        surfaceLeft: 'ice',
+        surfaceRight: 'ice',
+        conveyorVzLeft: 2.0,
+        conveyorVzRight: -1.9,
+      }),
+      deck('cf2-s3-mint', 61.0, 102.0, { minX: -4.8, maxX: 4.8 }),
     ],
     barriers: [
-      ...tiltGate('cf2-tilt-1', 11.5, false),
-      ...tiltGate('cf2-tilt-2', 49.0, false),
-      lowGap('cf2-low-1', 73.0),
-      highWall('cf2-high-1', 83.0),
+      ...tiltGate('cf2-tilt-1', 14.0, false),
+      ...tiltGate('cf2-tilt-2', 24.0, false),
+      lowGap('cf2-s2-over', 47.5),
+      ...tiltGate('cf2-tilt-3', 75.0, true),
+      highWall('cf2-high-end', 87.0),
     ],
   },
 );
 
+// Candy 3: Lò Dập Socola Đêm — 3-Turn Zig-Zag Cocoa Track (x: -5.5 <-> +5.5) + triple out-of-phase pistons
 const CANDY_3 = makeCourse(
-  GLASS_MAP_THEMES.candy_factory,
-  115,
+  GLASS_LEVEL_THEMES['candy_factory:3'],
+  118,
   [
-    { name: 'Băng Chuyền Ngang & Piston 1', startZ: 0, endZ: 38 },
-    { name: 'Piston Kép & Kẹo Mút Xoay', startZ: 38, endZ: 76 },
-    { name: 'Dập Kẹo Về Đích', startZ: 76, endZ: 115 },
+    { name: 'Băng Chuyền Cacao Trái', startZ: 0, endZ: 36, centerX: 0 },
+    { name: 'Lò Piston Chuyển Nhánh Phải', startZ: 36, endZ: 84, centerX: -5.5 },
+    { name: 'Kẹo Mút Xoay Về Đích', startZ: 84, endZ: 118, centerX: 0 },
   ],
   {
     platforms: [
-      deck('cf3-s1-start', -1.5, 10.0),
-      deck('cf3-s1-conv-r', 10.0, 24.0, { conveyorVx: 2.6 }),
-      deck('cf3-s1-solid', 24.0, 45.0),
-      deck('cf3-s2-conv-l', 45.0, 61.0, { conveyorVx: -2.6 }),
-      deck('cf3-s3-finish', 61.0, 119.0, { minX: -4.8, maxX: 4.8 }),
+      rectDeck('cf3-entry', -4.6, 4.6, -1.5, 10.0),
+      rectDeck('cf3-zag-w1', -10.1, 4.6, 10.0, 18.0, { conveyorVx: -2.6 }),
+      rectDeck('cf3-west-run', -10.1, -0.9, 18.0, 42.0),
+      // Cross East under pistons!
+      rectDeck('cf3-cross-e', -10.1, 10.1, 42.0, 50.0, { conveyorVx: 2.8 }),
+      rectDeck('cf3-east-run', 0.9, 10.1, 50.0, 74.0),
+      // Return Center
+      rectDeck('cf3-back-center', -4.8, 10.1, 74.0, 82.0, { conveyorVx: -2.2 }),
+      rectDeck('cf3-fin', -4.8, 4.8, 82.0, 122.0),
     ],
     barriers: [
-      candyPiston('cf3-piston-1', 31.0, 1.8, 0, 0.75),
-      candyPiston('cf3-piston-2', 66.0, 1.8, Math.PI * 0.6, 0.75),
-      candyPiston('cf3-piston-3', 88.0, 1.8, Math.PI * 1.2, 0.75),
-      highWall('cf3-high-1', 102.0),
+      candyPiston('cf3-p1', 22.5, 1.85, 0, 0.75, -5.5, 4.6),
+      candyPiston('cf3-p2', 30.5, 1.85, Math.PI, 0.75, -5.5, 4.6),
+      candyPiston('cf3-p3', 59.0, 1.9, Math.PI * 0.5, 0.75, 5.5, 4.6),
+      sideLowGap('cf3-cocoa-side', -1.0, 42.2, 49.8, 0),
+      highWall('cf3-fin-high', 106.0),
     ],
     spinners: [
-      spinner('cf3-lollipop-1', 72.5, 1.15),
+      spinner('cf3-lollipop-1', 93.0, 1.25),
     ],
   },
 );
 
+// Candy 4: Mê Cung Đóng Gói Neon — High-speed conveyors -> Z-ferry + X-sliding gates + reversed Tilt Gates
 const CANDY_4 = makeCourse(
-  GLASS_MAP_THEMES.candy_factory,
-  135,
+  GLASS_LEVEL_THEMES['candy_factory:4'],
+  138,
   [
-    { name: 'Băng Chuyền Nhanh & Cổng Chéo', startZ: 0, endZ: 34 },
-    { name: 'Trượt Ngang & Cổng Hẹp', startZ: 34, endZ: 68 },
-    { name: 'Băng Chuyền Ngược & Cổng Chéo Đảo', startZ: 68, endZ: 102 },
-    { name: 'Bệ Nhảy Đóng Gói', startZ: 102, endZ: 135 },
+    { name: 'Dây Chuyền Siêu Tốc', startZ: 0, endZ: 33 },
+    { name: 'Phà Đóng Gói Dọc Z', startZ: 33, endZ: 70 },
+    { name: 'Cặp Cổng Chéo Đảo Dấu', startZ: 70, endZ: 104 },
+    { name: 'Băng Chuyền Cửa Đóng Gói', startZ: 104, endZ: 138 },
   ],
   {
     platforms: [
-      deck('cf4-s1-start', -1.5, 8.0),
-      deck('cf4-s1-conv', 8.0, 26.0, { conveyorVz: 3.4 }),
-      deck('cf4-s2-solid-a', 26.0, 42.0),
-      deck('cf4-s2-conv-lat', 42.0, 56.0, { conveyorVx: -3.4 }),
-      deck('cf4-s2-solid-b', 56.0, 76.0),
-      deck('cf4-s3-conv-rev', 76.0, 94.0, { conveyorVz: -3.4 }),
-      deck('cf4-s4-solid-a', 94.0, 108.0),
-      deck('cf4-s4-finish', 121.3, 139.0, { minX: -4.8, maxX: 4.8 }),
+      deck('cf4-s1-start', -1.5, 9.0),
+      deck('cf4-s1-conv', 9.0, 31.5, { conveyorVz: 3.3 }),
+      deck('cf4-s1-dock', 31.5, 36.0),
+      // Gap from z=36..60.4 bridged by longitudinal Z-ferry!
+      deck('cf4-s3-land', 60.4, 106.0),
+      deck('cf4-s4-conv', 106.0, 125.0, { conveyorVx: -3.2 }),
+      deck('cf4-s4-finish', 125.0, 142.0, { minX: -4.8, maxX: 4.8 }),
     ],
     movingPlatforms: [
-      horizontalMover('cf4-mover-1', 109.1, 114.1, 1.6, 1.15, 0),
-      horizontalMover('cf4-mover-2', 115.2, 120.2, 1.6, 1.15, Math.PI),
+      longitudinalFerry('cf4-z-ferry', -4.0, 4.0, 44.0, 52.2, 7.2, 0.78, -Math.PI * 0.5, 0),
     ],
     barriers: [
-      ...tiltGate('cf4-tilt-1', 21.0, false),
-      ...narrowGate('cf4-gate-1', 62.0, 2.2),
-      ...tiltGate('cf4-tilt-2', 87.0, true),
-      lowGap('cf4-low-1', 128.0),
+      slidingGateX('cf4-slide-1', 21.0, 0, 2.0, 2.6, 1.5, 0),
+      lowGap('cf4-ferry-beam', 47.5),
+      ...tiltGate('cf4-tilt-a', 76.0, false),
+      ...tiltGate('cf4-tilt-b', 87.5, true),
+      slidingGateX('cf4-slide-2', 115.0, 0, 2.1, 2.5, 1.65, Math.PI),
+      lowGap('cf4-fin-low', 132.0),
     ],
   },
 );
 
+// Candy 5: Đại Tiệc Kẹo Cầu Vồng — Grand Multi-Biome Confectionery Finale!
 const CANDY_5 = makeCourse(
-  GLASS_MAP_THEMES.candy_factory,
-  150,
+  GLASS_LEVEL_THEMES['candy_factory:5'],
+  158,
   [
-    { name: 'Băng Chuyền Ngược Tốc Độ Cao', startZ: 0, endZ: 30 },
-    { name: 'Cặp Cổng Chéo Đối Nghịch', startZ: 30, endZ: 60 },
-    { name: 'Piston Siêu Tốc & Búa Kẹo', startZ: 60, endZ: 90 },
-    { name: 'Trượt Ngang & Bệ Bay', startZ: 90, endZ: 120 },
-    { name: 'Nước Rút Băng Chuyền', startZ: 120, endZ: 150 },
+    { name: 'Kẹo Bạc Hà Ngược Chiều', startZ: 0, endZ: 33, centerX: 0 },
+    { name: 'S-Curve Băng Chuyền Ngang', startZ: 33, endZ: 64, centerX: 6.5 },
+    { name: 'Dập Piston Trên Cao (+2m)', startZ: 64, endZ: 100, spawnY: 2.0, centerX: 6.5 },
+    { name: 'Cổng Chéo Cầu Vồng', startZ: 100, endZ: 130, spawnY: 2.0, centerX: 0 },
+    { name: 'Nước Rút Về Xưởng Chính', startZ: 130, endZ: 158, spawnY: 0, centerX: 0 },
   ],
   {
     platforms: [
-      deck('cf5-s1-start', -1.5, 7.0),
-      deck('cf5-s1-conv-rev', 7.0, 24.0, { conveyorVz: -3.6 }),
-      deck('cf5-s2-solid-a', 24.0, 36.0),
-      deck('cf5-s2-conv-lat', 36.0, 54.0, { conveyorVx: 3.6 }),
-      deck('cf5-s3-solid', 54.0, 96.0),
-      deck('cf5-s4-conv-lat', 96.0, 108.0, { conveyorVx: -3.6 }),
-      deck('cf5-s5-landing', 119.8, 124.0),
-      deck('cf5-s5-conv-dash', 124.0, 142.0, { conveyorVz: 3.6 }),
-      deck('cf5-s5-finish', 142.0, 154.0, { minX: -4.8, maxX: 4.8 }),
+      deck('cf5-s1-start', -1.5, 6.0),
+      ...twinRails('cf5-s1-oppose', 6.0, 25.0, {
+        conveyorVzLeft: 2.1,
+        conveyorVzRight: -2.0,
+      }),
+      // Sweep East +6.5
+      rectDeck('cf5-s2-arm-e', -4.0, 11.1, 25.0, 32.0, { conveyorVx: 3.4 }),
+      rectDeck('cf5-s2-land', 1.9, 11.1, 32.0, 37.0),
+      rectDeck('cf5-s2-east-conv', 1.9, 11.1, 37.0, 56.0, { conveyorVz: 2.6 }),
+      // Climb elevator to y = 2.0
+      rectDeck('cf5-s3-high', 1.9, 11.1, 63.8, 92.0, { topY: 2.0 }),
+      // Sweep back West to center at +2.0m
+      rectDeck('cf5-s4-back', -4.6, 11.1, 92.0, 99.0, { topY: 2.0, conveyorVx: -3.2 }),
+      deck('cf5-s4-center', 99.0, 122.0, { topY: 2.0 }),
+      // Drop-step to final twin-rail candy sprint
+      deck('cf5-s5-drop', 123.1, 128.5, { topY: 1.0 }),
+      ...twinRails('cf5-s5-twin', 129.6, 149.0, { topY: 0 }),
+      deck('cf5-s5-finish', 149.0, 162.0, { minX: -4.8, maxX: 4.8 }),
     ],
     movingPlatforms: [
-      horizontalMover('cf5-mover-1', 109.1, 113.6, 1.7, 1.2, 0),
-      horizontalMover('cf5-mover-2', 114.6, 119.1, 1.7, 1.2, Math.PI),
+      verticalElevator('cf5-elev-candy', 56.8, 63.0, 0, 2.0, 1.35, 0, 2.2, 10.8),
     ],
     barriers: [
-      candyPiston('cf5-piston-1', 16.0, 2.3, 0, 0.75),
-      ...tiltGate('cf5-tilt-qe', 42.0, true),
-      ...tiltGate('cf5-tilt-eq', 50.0, false),
-      candyPiston('cf5-piston-2', 68.0, 2.3, 0.7, 0.75),
-      candyPiston('cf5-piston-3', 76.0, 2.3, Math.PI, 0.75),
-      lowGap('cf5-low-final', 139.0),
+      lowGap('cf5-s1-low', 16.0),
+      slidingGateX('cf5-s2-slide', 44.0, 6.5, 1.9, 2.4, 1.5, 0),
+      candyPiston('cf5-piston-hi-1', 73.0, 2.2, 0, 0.75, 6.5, 4.6, 2.0),
+      candyPiston('cf5-piston-hi-2', 82.0, 2.2, Math.PI * 0.8, 0.75, 6.5, 4.6, 2.0),
+      ...tiltGate('cf5-s4-tilt-a', 107.0, true, 0, 2.0),
+      ...tiltGate('cf5-s4-tilt-b', 115.5, false, 0, 2.0),
+      lowGap('cf5-s5-fin-low', 153.5),
     ],
     pendulums: [
-      pendulum('cf5-candy-pend-1', 84.0, 1.9, 0),
-      pendulum('cf5-candy-pend-2', 133.0, 2.0, Math.PI * 0.5),
+      pendulum('cf5-fin-pend-1', 139.0, 2.0, 0),
     ],
   },
 );

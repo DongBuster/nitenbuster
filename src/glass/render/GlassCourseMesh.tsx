@@ -4,8 +4,10 @@ import * as THREE from 'three';
 import { GLASS_COURSE, evaluateDynamicObstacles } from '../sim/course';
 import { GLASS_MAP_THEMES } from '../sim/levels';
 import type {
+  Aabb3,
   BarrierDef,
   CourseDef,
+  GlassBiomeId,
   GlassMapTheme,
   PlatformDef,
   WindZoneDef,
@@ -31,7 +33,16 @@ interface CourseTextures {
   conveyor: THREE.CanvasTexture;
 }
 
+function resolveThemeBiome(theme: GlassMapTheme): GlassBiomeId {
+  if (theme.biome) return theme.biome;
+  if (theme.id === 'sky_scaffold' || theme.id === 'candy_factory') {
+    return theme.id;
+  }
+  return 'cabin_bridge';
+}
+
 function createCourseTextures(theme: GlassMapTheme): CourseTextures {
+  const biome = resolveThemeBiome(theme);
   // 1. Theme-aware deck texture
   const deckCanvas = document.createElement('canvas');
   deckCanvas.width = 256;
@@ -41,7 +52,7 @@ function createCourseTextures(theme: GlassMapTheme): CourseTextures {
     dCtx.fillStyle = theme.deckPrimaryHex;
     dCtx.fillRect(0, 0, 256, 256);
 
-    if (theme.id === 'sky_scaffold') {
+    if (biome === 'sky_scaffold') {
       // Industrial riveted steel-gold grate
       const cell = 64;
       for (let r = 0; r < 4; r += 1) {
@@ -62,7 +73,7 @@ function createCourseTextures(theme: GlassMapTheme): CourseTextures {
           dCtx.fillRect((c + 1) * cell - 13, (r + 1) * cell - 13, 5, 5);
         }
       }
-    } else if (theme.id === 'candy_factory') {
+    } else if (biome === 'candy_factory') {
       // Pastel candy tile floor
       const tile = 64;
       for (let r = 0; r < 4; r += 1) {
@@ -160,11 +171,11 @@ function createCourseTextures(theme: GlassMapTheme): CourseTextures {
   convCanvas.height = 256;
   const cCtx = convCanvas.getContext('2d');
   if (cCtx) {
-    cCtx.fillStyle = theme.id === 'candy_factory' ? '#3b175c' : '#162033';
+    cCtx.fillStyle = biome === 'candy_factory' ? '#3b175c' : '#162033';
     cCtx.fillRect(0, 0, 256, 256);
 
     const slatColor =
-      theme.id === 'candy_factory'
+      biome === 'candy_factory'
         ? 'rgba(94, 234, 212, 0.22)'
         : 'rgba(251, 191, 36, 0.2)';
     cCtx.fillStyle = slatColor;
@@ -198,31 +209,100 @@ function boxMetrics(box: BarrierDef['box']) {
 }
 
 function getConveyorAccentHex(theme: GlassMapTheme): string {
-  if (theme.id === 'candy_factory') return '#5eead4';
-  if (theme.id === 'sky_scaffold') return '#fbbf24';
+  const biome = resolveThemeBiome(theme);
+  if (biome === 'candy_factory') return '#5eead4';
+  if (biome === 'sky_scaffold') return '#fbbf24';
   return '#38bdf8';
+}
+
+function collectCourseSurfaceBoxes(course: CourseDef): Aabb3[] {
+  const boxes: Aabb3[] = course.platforms.map((p) => p.box);
+  for (const m of course.movingPlatforms) {
+    boxes.push({
+      minX: m.baseBox.minX - (m.axis === 'x' ? Math.abs(m.amplitude) : 0),
+      maxX: m.baseBox.maxX + (m.axis === 'x' ? Math.abs(m.amplitude) : 0),
+      minY: m.baseBox.minY,
+      maxY: m.baseBox.maxY + (m.axis === 'y' ? Math.abs(m.amplitude) : 0),
+      minZ: m.baseBox.minZ - (m.axis === 'z' ? Math.abs(m.amplitude) : 0),
+      maxZ: m.baseBox.maxZ + (m.axis === 'z' ? Math.abs(m.amplitude) : 0),
+    });
+  }
+  return boxes;
+}
+
+function getUnderlyingDeckTopY(
+  surfaceBoxes: readonly Aabb3[],
+  cx: number,
+  cz: number,
+  maxAllowedY: number,
+): number {
+  let bestY: number | null = null;
+  for (const b of surfaceBoxes) {
+    if (b.maxY > maxAllowedY + 0.08) continue;
+    if (cx >= b.minX - 0.6 && cx <= b.maxX + 0.6 && cz >= b.minZ - 0.6 && cz <= b.maxZ + 0.6) {
+      if (bestY === null || b.maxY > bestY) {
+        bestY = b.maxY;
+      }
+    }
+  }
+  if (bestY !== null) return bestY;
+
+  let bandBestY: number | null = null;
+  for (const b of surfaceBoxes) {
+    if (b.maxY > maxAllowedY + 0.08) continue;
+    if (cz >= b.minZ - 0.8 && cz <= b.maxZ + 0.8) {
+      if (bandBestY === null || b.maxY > bandBestY) {
+        bandBestY = b.maxY;
+      }
+    }
+  }
+  return bandBestY ?? 0;
+}
+
+function resolveBandSpanX(
+  surfaceBoxes: readonly Aabb3[],
+  minZ: number,
+  maxZ: number,
+  targetY?: number,
+): { minX: number; maxX: number } {
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  for (const b of surfaceBoxes) {
+    if (b.maxZ < minZ || b.minZ > maxZ) continue;
+    if (targetY !== undefined && Math.abs(b.maxY - targetY) > 0.6) continue;
+    if (b.minX < minX) minX = b.minX;
+    if (b.maxX > maxX) maxX = b.maxX;
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(maxX)) {
+    return { minX: -4.6, maxX: 4.6 };
+  }
+  return { minX, maxX };
 }
 
 function BarrierVisual({
   barrier,
   hazardTex,
   theme,
+  deckTopY,
 }: {
   barrier: BarrierDef;
   hazardTex: THREE.CanvasTexture;
   theme: GlassMapTheme;
+  deckTopY: number;
 }) {
+  const biome = resolveThemeBiome(theme);
   const { w, h, d, cx, cz } = boxMetrics(barrier.box);
+  const rotatedLateral = d > w * 1.15;
   const bodyColor =
-    theme.id === 'candy_factory'
+    biome === 'candy_factory'
       ? '#db2777'
-      : theme.id === 'sky_scaffold'
+      : biome === 'sky_scaffold'
         ? '#475569'
         : '#6d4226';
   const postColor =
-    theme.id === 'candy_factory'
+    biome === 'candy_factory'
       ? '#9d174d'
-      : theme.id === 'sky_scaffold'
+      : biome === 'sky_scaffold'
         ? '#1e293b'
         : '#3f2414';
   const capAccent = theme.lanternWarmHex;
@@ -232,9 +312,13 @@ function BarrierVisual({
     const fasciaH = Math.min(0.42, beamH * 0.35);
     const headerH = Math.max(0.2, beamH - fasciaH);
     const isVerticalPiston = barrier.moveAxis === 'y';
-    const deckTopY = isVerticalPiston ? 0 : Math.max(0, barrier.box.minY - 0.95);
-    const supportHeight = Math.max(0.5, barrier.box.maxY - deckTopY);
-    const postOffset = Math.max(0.2, w * 0.5 - 0.12);
+    const baseDeckY = isVerticalPiston
+      ? deckTopY
+      : Math.max(deckTopY, barrier.box.minY - 0.95);
+    const supportHeight = Math.max(0.5, barrier.box.maxY - baseDeckY);
+    const postSpanOffset = rotatedLateral
+      ? Math.max(0.2, d * 0.5 - 0.12)
+      : Math.max(0.2, w * 0.5 - 0.12);
 
     return (
       <group>
@@ -266,7 +350,11 @@ function BarrierVisual({
           ([-1, 1] as const).map((side) => (
             <mesh
               key={side}
-              position={[cx + side * (postOffset * 0.72), barrier.box.maxY + 1.15, cz]}
+              position={[
+                cx + (rotatedLateral ? 0 : side * (postSpanOffset * 0.72)),
+                barrier.box.maxY + 1.15,
+                cz + (rotatedLateral ? side * (postSpanOffset * 0.72) : 0),
+              ]}
               castShadow
             >
               <cylinderGeometry args={[0.14, 0.14, 2.3, 12]} />
@@ -284,21 +372,33 @@ function BarrierVisual({
               <mesh
                 key={side}
                 position={[
-                  cx + side * postOffset,
-                  deckTopY + supportHeight * 0.5,
-                  cz,
+                  cx + (rotatedLateral ? 0 : side * postSpanOffset),
+                  baseDeckY + supportHeight * 0.5,
+                  cz + (rotatedLateral ? side * postSpanOffset : 0),
                 ]}
                 castShadow
                 receiveShadow
               >
-                <boxGeometry args={[0.22, supportHeight, d + 0.06]} />
+                <boxGeometry
+                  args={
+                    rotatedLateral
+                      ? [w + 0.06, supportHeight, 0.22]
+                      : [0.22, supportHeight, d + 0.06]
+                  }
+                />
                 <meshStandardMaterial color={postColor} roughness={0.86} />
               </mesh>
             ))}
 
             {/* Painted floor warning strip directly underneath for effortless depth reading */}
-            <mesh position={[cx, deckTopY + 0.015, cz]} receiveShadow>
-              <boxGeometry args={[Math.max(0.5, w - 0.16), 0.012, d + 0.48]} />
+            <mesh position={[cx, baseDeckY + 0.015, cz]} receiveShadow>
+              <boxGeometry
+                args={
+                  rotatedLateral
+                    ? [w + 0.48, 0.012, Math.max(0.5, d - 0.16)]
+                    : [Math.max(0.5, w - 0.16), 0.012, d + 0.48]
+                }
+              />
               <meshStandardMaterial
                 map={hazardTex}
                 emissive={theme.hazardPrimaryHex}
@@ -315,7 +415,9 @@ function BarrierVisual({
   if (barrier.kind === 'highWall') {
     const capH = 0.2;
     const bodyH = Math.max(0.2, h - capH);
-    const postOffset = Math.max(0.15, w * 0.5 - 0.12);
+    const postOffset = rotatedLateral
+      ? Math.max(0.15, d * 0.5 - 0.12)
+      : Math.max(0.15, w * 0.5 - 0.12);
 
     return (
       <group>
@@ -325,7 +427,13 @@ function BarrierVisual({
           castShadow
           receiveShadow
         >
-          <boxGeometry args={[w - 0.08, bodyH, d * 0.78]} />
+          <boxGeometry
+            args={
+              rotatedLateral
+                ? [w * 0.78, bodyH, Math.max(0.3, d - 0.08)]
+                : [Math.max(0.3, w - 0.08), bodyH, d * 0.78]
+            }
+          />
           <meshStandardMaterial color={theme.deckPrimaryHex} roughness={0.76} />
         </mesh>
 
@@ -333,10 +441,16 @@ function BarrierVisual({
         {([-1, 1] as const).map((side) => (
           <mesh
             key={side}
-            position={[cx + side * postOffset, barrier.box.minY + h * 0.5, cz]}
+            position={[
+              cx + (rotatedLateral ? 0 : side * postOffset),
+              barrier.box.minY + h * 0.5,
+              cz + (rotatedLateral ? side * postOffset : 0),
+            ]}
             castShadow
           >
-            <boxGeometry args={[0.2, h, d + 0.04]} />
+            <boxGeometry
+              args={rotatedLateral ? [w + 0.04, h, 0.2] : [0.2, h, d + 0.04]}
+            />
             <meshStandardMaterial color={postColor} roughness={0.84} />
           </mesh>
         ))}
@@ -361,9 +475,9 @@ function BarrierVisual({
   if (barrier.kind === 'pillar') {
     const postH = h - 0.24;
     const capColor =
-      theme.id === 'candy_factory'
+      biome === 'candy_factory'
         ? '#fbcfe8'
-        : theme.id === 'sky_scaffold'
+        : biome === 'sky_scaffold'
           ? '#94a3b8'
           : '#f1f5f9';
     return (
@@ -400,9 +514,9 @@ function BarrierVisual({
   const capH = 0.14;
   const wallH = Math.max(0.2, h - plinthH - capH);
   const topCapColor =
-    theme.id === 'candy_factory'
+    biome === 'candy_factory'
       ? '#fbcfe8'
-      : theme.id === 'sky_scaffold'
+      : biome === 'sky_scaffold'
         ? theme.hazardPrimaryHex
         : '#f1f5f9';
   return (
@@ -524,7 +638,8 @@ function SideSceneryProp({
   prop: SidePropSpec;
   theme: GlassMapTheme;
 }) {
-  if (theme.id === 'sky_scaffold') {
+  const biome = resolveThemeBiome(theme);
+  if (biome === 'sky_scaffold') {
     const beaconColor = prop.variant % 2 === 0 ? '#fb923c' : '#fbbf24';
     const jibDir = prop.x < 0 ? 1 : -1;
     return (
@@ -557,7 +672,7 @@ function SideSceneryProp({
     );
   }
 
-  if (theme.id === 'candy_factory') {
+  if (biome === 'candy_factory') {
     const candyColors = ['#f472b6', '#5eead4', '#fde047', '#c084fc'];
     const mainCol = candyColors[prop.variant % candyColors.length];
     const ringCol = candyColors[(prop.variant + 1) % candyColors.length];
@@ -615,6 +730,7 @@ export function GlassCourseMesh({
   course = GLASS_COURSE,
 }: GlassCourseMeshProps) {
   const theme = course.theme ?? GLASS_MAP_THEMES.cabin_bridge;
+  const biome = resolveThemeBiome(theme);
   const conveyorAccentHex = getConveyorAccentHex(theme);
 
   const textures = useMemo(() => createCourseTextures(theme), [theme]);
@@ -706,13 +822,45 @@ export function GlassCourseMesh({
     [course.platforms],
   );
 
-  const finishY = useMemo(() => {
+  const surfaceBoxes = useMemo(
+    () => collectCourseSurfaceBoxes(course),
+    [course],
+  );
+
+  const finishLayout = useMemo(() => {
     const plat = course.platforms.find(
       (p) => p.box.minZ <= course.finishZ && p.box.maxZ >= course.finishZ,
     );
-    if (plat) return plat.box.maxY;
-    return course.checkpoints[course.checkpoints.length - 1]?.p1Spawn.y ?? 0;
-  }, [course.checkpoints, course.finishZ, course.platforms]);
+    const topY =
+      plat?.box.maxY ??
+      course.checkpoints[course.checkpoints.length - 1]?.p1Spawn.y ??
+      0;
+    const span = plat
+      ? { minX: plat.box.minX, maxX: plat.box.maxX }
+      : resolveBandSpanX(surfaceBoxes, course.finishZ - 1, course.finishZ + 1, topY);
+    const centerX = (span.minX + span.maxX) * 0.5;
+    const width = Math.max(4.8, Math.min(11.0, span.maxX - span.minX));
+    return { topY, centerX, width, halfPillar: width * 0.5 - 0.15 };
+  }, [course.checkpoints, course.finishZ, course.platforms, surfaceBoxes]);
+
+  const checkpointArchLayouts = useMemo(
+    () =>
+      checkpointArches.map((cp) => {
+        const span = resolveBandSpanX(
+          surfaceBoxes,
+          cp.triggerZ - 0.6,
+          cp.triggerZ + 1.5,
+          cp.p1Spawn.y,
+        );
+        const minBoundX = Math.min(span.minX, cp.p1Spawn.x - 1.2, cp.p2Spawn.x - 1.2);
+        const maxBoundX = Math.max(span.maxX, cp.p1Spawn.x + 1.2, cp.p2Spawn.x + 1.2);
+        const centerX = (minBoundX + maxBoundX) * 0.5;
+        const width = Math.max(4.6, Math.min(11.6, maxBoundX - minBoundX));
+        const halfPillar = Math.max(1.9, width * 0.5 - 0.35);
+        return { cp, centerX, width, halfPillar };
+      }),
+    [checkpointArches, surfaceBoxes],
+  );
 
   const sidePropPositions = useMemo(() => {
     const list: SidePropSpec[] = [];
@@ -720,14 +868,15 @@ export function GlassCourseMesh({
     let idx = 0;
     for (let z = -12; z <= endZ; z += 11) {
       const absZ = Math.abs(z);
+      const band = resolveBandSpanX(surfaceBoxes, z - 8, z + 8);
       list.push({
-        x: -11.2 - ((absZ * 7) % 5),
+        x: band.minX - 6.4 - ((absZ * 7) % 4),
         z,
         scale: 0.9 + ((absZ * 3) % 4) * 0.14,
         variant: idx,
       });
       list.push({
-        x: 11.2 + ((absZ * 11) % 5),
+        x: band.maxX + 6.4 + ((absZ * 11) % 4),
         z: z + 4.5,
         scale: 0.9 + ((absZ * 5) % 4) * 0.14,
         variant: idx + 1,
@@ -735,7 +884,7 @@ export function GlassCourseMesh({
       idx += 2;
     }
     return list;
-  }, [course.finishZ]);
+  }, [course.finishZ, surfaceBoxes]);
 
   const abyssDepth = Math.max(180, course.finishZ + 120);
   const abyssCenterZ = (course.finishZ + 8) * 0.5;
@@ -1185,18 +1334,36 @@ export function GlassCourseMesh({
       })}
 
       {/* Static barriers */}
-      {staticBarriers.map((barrier) => (
-        <BarrierVisual
-          key={barrier.id}
-          barrier={barrier}
-          hazardTex={textures.hazard}
-          theme={theme}
-        />
-      ))}
+      {staticBarriers.map((barrier) => {
+        const cx = (barrier.box.minX + barrier.box.maxX) * 0.5;
+        const cz = (barrier.box.minZ + barrier.box.maxZ) * 0.5;
+        const deckTopY = getUnderlyingDeckTopY(
+          surfaceBoxes,
+          cx,
+          cz,
+          barrier.box.minY,
+        );
+        return (
+          <BarrierVisual
+            key={barrier.id}
+            barrier={barrier}
+            hazardTex={textures.hazard}
+            theme={theme}
+            deckTopY={deckTopY}
+          />
+        );
+      })}
 
       {/* Moving barriers + static floor target strips for vertical pistons */}
       {movingBarriers.map((barrier, idx) => {
         const { w, d, cx, cz } = boxMetrics(barrier.box);
+        const rotatedLateral = d > w * 1.15;
+        const deckTopY = getUnderlyingDeckTopY(
+          surfaceBoxes,
+          cx,
+          cz,
+          barrier.box.minY,
+        );
         return (
           <group key={barrier.id}>
             <group
@@ -1208,11 +1375,18 @@ export function GlassCourseMesh({
                 barrier={barrier}
                 hazardTex={textures.hazard}
                 theme={theme}
+                deckTopY={deckTopY}
               />
             </group>
             {barrier.moveAxis === 'y' && (
-              <mesh position={[cx, 0.015, cz]} receiveShadow>
-                <boxGeometry args={[Math.max(0.5, w - 0.16), 0.012, d + 0.48]} />
+              <mesh position={[cx, deckTopY + 0.015, cz]} receiveShadow>
+                <boxGeometry
+                  args={
+                    rotatedLateral
+                      ? [w + 0.48, 0.012, Math.max(0.5, d - 0.16)]
+                      : [Math.max(0.5, w - 0.16), 0.012, d + 0.48]
+                  }
+                />
                 <meshStandardMaterial
                   map={textures.hazard}
                   emissive={theme.hazardPrimaryHex}
@@ -1226,14 +1400,14 @@ export function GlassCourseMesh({
       })}
 
       {/* Checkpoint lantern arches */}
-      {checkpointArches.map((cp, idx) => (
+      {checkpointArchLayouts.map(({ cp, centerX, width, halfPillar }, idx) => (
         <group
           key={`cp-arch-${cp.index}`}
-          position={[0, cp.p1Spawn.y, cp.triggerZ]}
+          position={[centerX, cp.p1Spawn.y, cp.triggerZ]}
         >
           {/* Left & right arch pillars */}
           {([-1, 1] as const).map((side) => (
-            <group key={side} position={[side * 4.1, 0, 0]}>
+            <group key={side} position={[side * halfPillar, 0, 0]}>
               <mesh position={[0, 1.8, 0]} castShadow receiveShadow>
                 <boxGeometry args={[0.32, 3.6, 0.32]} />
                 <meshStandardMaterial color={theme.curbHex} roughness={0.82} />
@@ -1247,12 +1421,12 @@ export function GlassCourseMesh({
 
           {/* Overhead crossbeam */}
           <mesh position={[0, 3.45, 0]} castShadow>
-            <boxGeometry args={[8.5, 0.28, 0.34]} />
+            <boxGeometry args={[width - 0.3, 0.28, 0.34]} />
             <meshStandardMaterial color={theme.curbHex} roughness={0.82} />
           </mesh>
 
           {/* Left lantern */}
-          <group position={[-3.65, 2.75, 0]}>
+          <group position={[-(halfPillar - 0.45), 2.75, 0]}>
             <mesh position={[0, 0.3, 0]}>
               <cylinderGeometry args={[0.03, 0.03, 0.5, 8]} />
               <meshStandardMaterial color="#334155" metalness={0.6} />
@@ -1272,7 +1446,7 @@ export function GlassCourseMesh({
           </group>
 
           {/* Right lantern */}
-          <group position={[3.65, 2.75, 0]}>
+          <group position={[halfPillar - 0.45, 2.75, 0]}>
             <mesh position={[0, 0.3, 0]}>
               <cylinderGeometry args={[0.03, 0.03, 0.5, 8]} />
               <meshStandardMaterial color="#334155" metalness={0.6} />
@@ -1293,7 +1467,7 @@ export function GlassCourseMesh({
 
           {/* Threshold strip across platform */}
           <mesh position={[0, 0.012, 0]} receiveShadow>
-            <boxGeometry args={[7.8, 0.014, 0.26]} />
+            <boxGeometry args={[Math.max(3.6, width - 1.0), 0.014, 0.26]} />
             <meshStandardMaterial
               ref={(el) => {
                 checkpointStripRefs.current[idx] = el;
@@ -1308,9 +1482,9 @@ export function GlassCourseMesh({
       ))}
 
       {/* Finish Arch at z = course.finishZ */}
-      <group position={[0, finishY, course.finishZ]}>
+      <group position={[finishLayout.centerX, finishLayout.topY, course.finishZ]}>
         {([-1, 1] as const).map((side) => (
-          <group key={side} position={[side * 4.45, 0, 0]}>
+          <group key={side} position={[side * finishLayout.halfPillar, 0, 0]}>
             <mesh position={[0, 2.2, 0]} castShadow>
               <cylinderGeometry args={[0.24, 0.28, 4.4, 14]} />
               <meshStandardMaterial
@@ -1335,7 +1509,7 @@ export function GlassCourseMesh({
 
         {/* Golden finish crossbeam banner */}
         <mesh position={[0, 4.1, 0]} castShadow>
-          <boxGeometry args={[9.4, 0.62, 0.48]} />
+          <boxGeometry args={[finishLayout.width + 0.2, 0.62, 0.48]} />
           <meshStandardMaterial
             color="#fbbf24"
             emissive="#f59e0b"
@@ -1345,7 +1519,7 @@ export function GlassCourseMesh({
           />
         </mesh>
         <mesh position={[0, 4.1, 0]}>
-          <boxGeometry args={[8.6, 0.34, 0.52]} />
+          <boxGeometry args={[finishLayout.width - 0.6, 0.34, 0.52]} />
           <meshStandardMaterial
             map={textures.finish}
             emissive="#fbbf24"
@@ -1356,7 +1530,7 @@ export function GlassCourseMesh({
 
         {/* Checkered finish line ribbon on deck */}
         <mesh position={[0, 0.016, 0]} receiveShadow>
-          <boxGeometry args={[9.2, 0.014, 0.85]} />
+          <boxGeometry args={[finishLayout.width, 0.014, 0.85]} />
           <meshStandardMaterial
             map={textures.finish}
             emissive="#fbbf24"
@@ -1367,100 +1541,110 @@ export function GlassCourseMesh({
       </group>
 
       {/* Swinging Pendulums */}
-      {course.pendulums.map((p, idx) => (
-        <group key={p.id}>
-          {/* Static gantry frame */}
-          <mesh position={[p.pivotX, p.pivotY, p.pivotZ]} castShadow>
-            <boxGeometry args={[9.2, 0.34, 0.38]} />
-            <meshStandardMaterial color={theme.curbHex} roughness={0.82} />
-          </mesh>
-          {([-1, 1] as const).map((side) => (
-            <mesh
-              key={side}
-              position={[p.pivotX + side * 4.45, p.pivotY * 0.5, p.pivotZ]}
-              castShadow
-            >
-              <boxGeometry args={[0.3, p.pivotY, 0.34]} />
+      {course.pendulums.map((p, idx) => {
+        const deckBaseY = getUnderlyingDeckTopY(
+          surfaceBoxes,
+          p.pivotX,
+          p.pivotZ,
+          p.pivotY - 1.5,
+        );
+        const legH = Math.max(2.0, p.pivotY - deckBaseY);
+        const legCenterY = deckBaseY + legH * 0.5;
+        return (
+          <group key={p.id}>
+            {/* Static gantry frame */}
+            <mesh position={[p.pivotX, p.pivotY, p.pivotZ]} castShadow>
+              <boxGeometry args={[9.2, 0.34, 0.38]} />
               <meshStandardMaterial color={theme.curbHex} roughness={0.82} />
             </mesh>
-          ))}
-
-          {/* Dynamic swinging arm + hammer head */}
-          <group
-            ref={(el) => {
-              pendulumGroupRefs.current[idx] = el;
-            }}
-            position={[p.pivotX, p.pivotY, p.pivotZ]}
-          >
-            <mesh>
-              <sphereGeometry args={[0.24, 14, 12]} />
-              <meshStandardMaterial
-                color="#334155"
-                metalness={0.7}
-                roughness={0.35}
-              />
-            </mesh>
-            <mesh position={[0, -p.armLength * 0.5, 0]} castShadow>
-              <cylinderGeometry args={[0.09, 0.09, p.armLength, 12]} />
-              <meshStandardMaterial
-                color="#64748b"
-                metalness={0.65}
-                roughness={0.35}
-              />
-            </mesh>
-            {/* Hammer bob */}
-            <group position={[0, -p.armLength, 0]}>
-              <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
-                <cylinderGeometry
-                  args={[
-                    p.bobRadius * 0.86,
-                    p.bobRadius * 0.86,
-                    p.bobRadius * 2.1,
-                    18,
-                  ]}
-                />
-                <meshStandardMaterial
-                  color={
-                    theme.id === 'candy_factory'
-                      ? '#ec4899'
-                      : theme.id === 'sky_scaffold'
-                        ? '#b45309'
-                        : '#7c4724'
-                  }
-                  roughness={0.72}
-                />
+            {([-1, 1] as const).map((side) => (
+              <mesh
+                key={side}
+                position={[p.pivotX + side * 4.45, legCenterY, p.pivotZ]}
+                castShadow
+              >
+                <boxGeometry args={[0.3, legH, 0.34]} />
+                <meshStandardMaterial color={theme.curbHex} roughness={0.82} />
               </mesh>
-              <mesh rotation={[0, 0, Math.PI / 2]}>
-                <cylinderGeometry
-                  args={[p.bobRadius * 0.94, p.bobRadius * 0.94, 0.24, 18]}
-                />
+            ))}
+
+            {/* Dynamic swinging arm + hammer head */}
+            <group
+              ref={(el) => {
+                pendulumGroupRefs.current[idx] = el;
+              }}
+              position={[p.pivotX, p.pivotY, p.pivotZ]}
+            >
+              <mesh>
+                <sphereGeometry args={[0.24, 14, 12]} />
                 <meshStandardMaterial
-                  color="#ef4444"
-                  emissive="#dc2626"
-                  emissiveIntensity={0.45}
+                  color="#334155"
+                  metalness={0.7}
                   roughness={0.35}
                 />
               </mesh>
-              {([-1, 1] as const).map((capSide) => (
-                <mesh
-                  key={capSide}
-                  position={[capSide * p.bobRadius * 1.02, 0, 0]}
-                  rotation={[0, 0, Math.PI / 2]}
-                >
+              <mesh position={[0, -p.armLength * 0.5, 0]} castShadow>
+                <cylinderGeometry args={[0.09, 0.09, p.armLength, 12]} />
+                <meshStandardMaterial
+                  color="#64748b"
+                  metalness={0.65}
+                  roughness={0.35}
+                />
+              </mesh>
+              {/* Hammer bob */}
+              <group position={[0, -p.armLength, 0]}>
+                <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
                   <cylinderGeometry
-                    args={[p.bobRadius * 0.9, p.bobRadius * 0.9, 0.16, 18]}
+                    args={[
+                      p.bobRadius * 0.86,
+                      p.bobRadius * 0.86,
+                      p.bobRadius * 2.1,
+                      18,
+                    ]}
                   />
                   <meshStandardMaterial
-                    color="#1e293b"
-                    metalness={0.75}
-                    roughness={0.32}
+                    color={
+                      biome === 'candy_factory'
+                        ? '#ec4899'
+                        : biome === 'sky_scaffold'
+                          ? '#b45309'
+                          : '#7c4724'
+                    }
+                    roughness={0.72}
                   />
                 </mesh>
-              ))}
+                <mesh rotation={[0, 0, Math.PI / 2]}>
+                  <cylinderGeometry
+                    args={[p.bobRadius * 0.94, p.bobRadius * 0.94, 0.24, 18]}
+                  />
+                  <meshStandardMaterial
+                    color="#ef4444"
+                    emissive="#dc2626"
+                    emissiveIntensity={0.45}
+                    roughness={0.35}
+                  />
+                </mesh>
+                {([-1, 1] as const).map((capSide) => (
+                  <mesh
+                    key={capSide}
+                    position={[capSide * p.bobRadius * 1.02, 0, 0]}
+                    rotation={[0, 0, Math.PI / 2]}
+                  >
+                    <cylinderGeometry
+                      args={[p.bobRadius * 0.9, p.bobRadius * 0.9, 0.16, 18]}
+                    />
+                    <meshStandardMaterial
+                      color="#1e293b"
+                      metalness={0.75}
+                      roughness={0.32}
+                    />
+                  </mesh>
+                ))}
+              </group>
             </group>
           </group>
-        </group>
-      ))}
+        );
+      })}
 
       {/* Rotating Spinner Bars */}
       {course.spinners.map((s, idx) => {
@@ -1472,7 +1656,9 @@ export function GlassCourseMesh({
             p.box.maxZ >= s.centerZ &&
             p.box.maxY <= s.centerY + 0.05,
         );
-        const deckY = underPlat ? underPlat.box.maxY : 0;
+        const deckY = underPlat
+          ? underPlat.box.maxY
+          : getUnderlyingDeckTopY(surfaceBoxes, s.centerX, s.centerZ, s.centerY) - 4.0;
         const hubHeight = Math.max(0.75, s.centerY - deckY + 0.45);
         const hubCenterY = deckY + hubHeight * 0.5;
         const beaconY = s.centerY + s.halfHeight + 0.18;

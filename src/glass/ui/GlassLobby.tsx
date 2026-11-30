@@ -40,6 +40,7 @@ import { formatEquippedSummary } from '../../scene3d/accessoryCatalog';
 import { useProfileStore } from '../../store/profileStore';
 import type { GlassRoomMember } from '../online/protocol';
 import type { GlassRoomController } from '../online/useGlassRoom';
+import { CoopLevelBlueprintArt, CoopMapAbstractArt } from './CoopLobbyArt';
 
 export interface GlassLobbyProps {
   room: GlassRoomController;
@@ -390,7 +391,15 @@ function CoopStageSelector({
                     </span>
                   </div>
 
-                  <div className="mt-1.5 font-display text-sm font-black text-white">
+                  <div className="mt-2">
+                    <CoopMapAbstractArt
+                      packId={pack.id}
+                      accentHex={pack.accentHex}
+                      selected={isPackSelected}
+                    />
+                  </div>
+
+                  <div className="font-display text-sm font-black text-white">
                     {pack.title}
                   </div>
                   <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-300">
@@ -457,12 +466,14 @@ function CoopStageSelector({
             const rec = coopLevelRecords[lvl.key];
             const bestStars = rec?.bestStars ?? 0;
 
-            const levelClass = `flex min-h-[7.25rem] flex-col justify-between rounded-2xl border-2 p-2.5 text-left transition-all motion-reduce:transition-none ${
-              comingSoon || !unlocked
-                ? 'border-white/10 bg-[#080f1a]/85 opacity-60'
-                : isLevelSelected
-                  ? 'border-cyan-300 bg-cyan-500/20 shadow-[0_0_18px_rgba(34,211,238,0.28)]'
-                  : 'border-white/15 bg-[#0a1320]/95'
+            const levelClass = `flex min-h-[10.5rem] flex-col justify-between rounded-2xl border-2 p-2.5 text-left transition-all motion-reduce:transition-none ${
+              comingSoon
+                ? 'border-white/10 bg-[#080f1a]/80 text-slate-400'
+                : !unlocked
+                  ? 'border-white/10 bg-[#080f1a]/90 text-slate-300'
+                  : isLevelSelected
+                    ? 'border-cyan-300 bg-cyan-500/20 shadow-[0_0_18px_rgba(34,211,238,0.28)]'
+                    : 'border-white/15 bg-[#0a1320]/95'
             }`;
 
             const levelBody = (
@@ -484,7 +495,16 @@ function CoopStageSelector({
                     </span>
                   </div>
 
-                  <div className="mt-1 line-clamp-2 text-[11px] font-extrabold leading-tight text-slate-100">
+                  <CoopLevelBlueprintArt
+                    actionId={activeAction.id}
+                    mapPackId={activePack.id}
+                    level={lvl.level}
+                    accentHex={activePack.accentHex}
+                    comingSoon={comingSoon}
+                    locked={!unlocked}
+                  />
+
+                  <div className="mt-1.5 line-clamp-2 text-[11px] font-extrabold leading-tight text-slate-100">
                     {lvl.title}
                   </div>
                 </div>

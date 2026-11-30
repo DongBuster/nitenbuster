@@ -23,17 +23,17 @@ export function GlassCamera({ renderRef }: GlassCameraProps) {
     const midY = Math.max(-1.5, (p1.y + p2.y) * 0.5);
     const midZ = (p1.z + p2.z) * 0.5;
     const span = Math.hypot(p2.x - p1.x, p2.z - p1.z);
-    const spanZoom = THREE.MathUtils.clamp((span - 3.2) * 0.9, 0, 4.5);
+    const spanZoom = THREE.MathUtils.clamp((span - 3.2) * 1.0, 0, 5.5);
 
     const desiredPos = desiredPosScratchRef.current;
     const desiredLook = desiredLookScratchRef.current;
 
     desiredPos.set(
-      midX * 0.55,
+      midX * 0.88,
       midY + 9.2 + spanZoom,
       midZ - 11.5 - spanZoom * 0.65,
     );
-    desiredLook.set(midX * 0.65, midY + 0.8, midZ + 3.2);
+    desiredLook.set(midX * 0.94, midY + 0.8, midZ + 3.2);
 
     const alpha = 1 - Math.exp(-6 * dt);
     currentPosRef.current.lerp(desiredPos, alpha);

@@ -66,8 +66,11 @@ export type SimEvent = {
 
 export type SurfaceKind = 'wood' | 'ice';
 
+export type GlassBiomeId = 'cabin_bridge' | 'sky_scaffold' | 'candy_factory';
+
 export interface GlassMapTheme {
-  readonly id: 'cabin_bridge' | 'sky_scaffold' | 'candy_factory';
+  readonly id: string;
+  readonly biome?: GlassBiomeId;
   readonly skyHex: string;
   readonly fogHex: string;
   readonly abyssHex: string;
