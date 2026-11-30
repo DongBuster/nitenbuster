@@ -1,17 +1,25 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { playSfx, setAudioPreferences } from '../audio/soundEngine';
-import { useKeyboardMouse } from '../brawl/input/useKeyboardMouse';
-import { ArenaScene } from '../brawl/render/ArenaScene';
 import {
-  createSetupMatchState,
-  getHumanFinalRank,
-  matchReducer,
-} from '../brawl/sim/matchStore';
-import type { BrawlDifficulty, HudSnapshot } from '../brawl/sim/types';
-import { BrawlHud } from '../brawl/ui/BrawlHud';
-import { BrawlOnlineContainer } from '../brawl/ui/BrawlOnlineContainer';
-import { BrawlResult } from '../brawl/ui/BrawlResult';
-import { BrawlSetupPanel } from '../brawl/ui/BrawlSetupPanel';
+  RoyaleCanvas,
+  type RoyaleCanvasHandle,
+  type RoyaleTouchAction,
+} from '../brawl/royale/render/RoyaleCanvas';
+import { ROYALE_WEAPON_IDS } from '../brawl/royale/sim/catalog';
+import type {
+  RoyaleDifficulty,
+  RoyaleFighterConfig,
+  RoyaleHudSnapshot,
+  RoyaleMatchResult,
+  RoyaleSkillId,
+  RoyaleWeaponId,
+} from '../brawl/royale/sim/types';
+import { RoyaleHud } from '../brawl/royale/ui/RoyaleHud';
+import { RoyaleLobby } from '../brawl/royale/ui/RoyaleLobby';
+import { RoyaleOnlineContainer } from '../brawl/royale/ui/RoyaleOnlineContainer';
+import { RoyaleResult } from '../brawl/royale/ui/RoyaleResult';
+import { BOT_ANIMAL_TITLES } from '../brawl/sim/constants';
+import { ANIMALS, type AnimalId } from '../engine/types';
 import { useProfileStore } from '../store/profileStore';
 
 export interface BrawlScreenProps {
@@ -19,33 +27,57 @@ export interface BrawlScreenProps {
   onBackToModeSelect: () => void;
 }
 
-const INITIAL_HUD: HudSnapshot = {
-  aliveCount: 4,
-  totalFighters: 4,
-  roundElapsedSec: 0,
-  nextCollapseRing: 4,
-  nextCollapseInSec: 32,
-  isRingWarning: false,
-  playerAlive: true,
-  playerGrounded: true,
-  playerBalance: 100,
-  playerMaxBalance: 100,
-  playerStunned: false,
-  playerFrozen: false,
-  playerSpeedLeft: 0,
-  playerShieldLeft: 0,
-  playerRollReadyPct: 1,
-  playerRollCooldownLeft: 0,
-  playerPunchReadyPct: 1,
-  playerPunchCooldownLeft: 0,
-  playerHeadbuttReadyPct: 1,
-  playerHeadbuttCooldownLeft: 0,
-  playerHeldItem: null,
-  playerHeldAmmo: 0,
-  playerGrabbingName: null,
-  bannerText: null,
-  koFeed: [],
-};
+type OfflinePhase = 'lobby' | 'playing' | 'matchOver';
+
+const LOCAL_OFFLINE_ID = 'player';
+
+function createMatchSeed(): number {
+  return ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+}
+
+function buildOfflineRoster(
+  humanAnimal: AnimalId,
+  humanWeapon: RoyaleWeaponId,
+  totalFighters: 8 | 10 | 12,
+  difficulty: RoyaleDifficulty,
+): RoyaleFighterConfig[] {
+  const roster: RoyaleFighterConfig[] = [
+    {
+      id: LOCAL_OFFLINE_ID,
+      name: 'Bạn',
+      animal: humanAnimal,
+      weaponId: humanWeapon,
+      isBot: false,
+    },
+  ];
+
+  const allAnimals = ANIMALS.map((entry) => entry.id);
+  const unusedAnimals = allAnimals.filter((id) => id !== humanAnimal);
+  const botAnimalPool = [...unusedAnimals, humanAnimal];
+  const weaponOffset =
+    Math.max(0, ROYALE_WEAPON_IDS.indexOf(humanWeapon)) + 1;
+
+  const botCount = Math.max(1, totalFighters - 1);
+  for (let i = 0; i < botCount; i++) {
+    const animal = botAnimalPool[i % botAnimalPool.length];
+    const weaponId =
+      ROYALE_WEAPON_IDS[(weaponOffset + i) % ROYALE_WEAPON_IDS.length];
+    const baseTitle = BOT_ANIMAL_TITLES[animal] ?? `Bot ${i + 1}`;
+    const cycle = Math.floor(i / botAnimalPool.length);
+    const name = cycle > 0 ? `${baseTitle} ${cycle + 1}` : baseTitle;
+
+    roster.push({
+      id: `bot_${i + 1}`,
+      name,
+      animal,
+      weaponId,
+      isBot: true,
+      difficulty,
+    });
+  }
+
+  return roster;
+}
 
 export function BrawlScreen({
   initialRoomCode = '',
@@ -57,188 +89,194 @@ export function BrawlScreen({
   const {
     cookies,
     selectedAnimal,
-    equippedAccessory,
     settings,
     selectAnimal,
     updateSettings,
     recordBrawlResult,
   } = useProfileStore();
 
-  const [botCount, setBotCount] = useState<number>(() => settings.botCount);
-  const [difficulty, setDifficulty] = useState<BrawlDifficulty>(
+  const [selectedWeapon, setSelectedWeapon] =
+    useState<RoyaleWeaponId>('frostblade');
+  const [offlineFighterCount, setOfflineFighterCount] = useState<8 | 10 | 12>(
+    10,
+  );
+  const [difficulty, setDifficulty] = useState<RoyaleDifficulty>(
     () => settings.difficulty,
   );
-  const [match, dispatch] = useReducer(matchReducer, undefined, () =>
-    createSetupMatchState(settings.difficulty, settings.botCount),
-  );
-
-  const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
-  const [paused, setPaused] = useState<boolean>(false);
+  const [offlinePhase, setOfflinePhase] = useState<OfflinePhase>('lobby');
   const [matchNonce, setMatchNonce] = useState<number>(1);
+  const [matchSeed, setMatchSeed] = useState<number>(() => createMatchSeed());
+  const [hud, setHud] = useState<RoyaleHudSnapshot | null>(null);
+  const [matchResult, setMatchResult] = useState<RoyaleMatchResult | null>(
+    null,
+  );
   const [cookiesEarned, setCookiesEarned] = useState<number>(0);
-  const recordedRef = useRef<boolean>(false);
 
-  const controlsEnabled = match.phase === 'fighting' && !paused;
-  const {
-    consumeInput,
-    pressedSkills,
-    triggerSkill,
-    setVirtualHold,
-    setVirtualMove,
-  } = useKeyboardMouse(controlsEnabled);
+  const canvasRef = useRef<RoyaleCanvasHandle | null>(null);
+  const minimapRef = useRef<HTMLCanvasElement | null>(null);
+  const recordedMatchNonceRef = useRef<number>(0);
 
-  // Sync audio preferences
   useEffect(() => {
     setAudioPreferences({ sfxEnabled: settings.sfxEnabled });
   }, [settings.sfxEnabled]);
 
-  // Countdown tick (3 -> 2 -> 1 -> CHIẾN)
-  useEffect(() => {
-    if (match.phase !== 'countdown' || paused) return;
-    playSfx('countdown');
-    const timer = window.setTimeout(() => {
-      if (match.countdownSec <= 1) {
-        playSfx('roundStart');
-      }
-      dispatch({ type: 'TICK_COUNTDOWN' });
-    }, 950);
-    return () => window.clearTimeout(timer);
-  }, [match.phase, match.countdownSec, paused]);
+  const roster = useMemo(
+    () =>
+      buildOfflineRoster(
+        selectedAnimal,
+        selectedWeapon,
+        offlineFighterCount,
+        difficulty,
+      ),
+    [difficulty, offlineFighterCount, selectedAnimal, selectedWeapon],
+  );
 
-  // Round over auto-advance timer (2.5s)
-  useEffect(() => {
-    if (match.phase !== 'roundOver') return;
-    const timer = window.setTimeout(() => {
-      dispatch({ type: 'ADVANCE_AFTER_ROUND' });
-    }, 2500);
-    return () => window.clearTimeout(timer);
-  }, [match.phase]);
+  const handleChangeDifficulty = useCallback(
+    (nextDifficulty: RoyaleDifficulty) => {
+      setDifficulty(nextDifficulty);
+      updateSettings({ difficulty: nextDifficulty });
+    },
+    [updateSettings],
+  );
 
-  // Award Cookies once per finished match
-  useEffect(() => {
-    if (match.phase !== 'matchOver' || recordedRef.current) return;
-    recordedRef.current = true;
-    const rank = getHumanFinalRank(match.scores);
-    playSfx(rank === 1 ? 'win' : 'lose');
-    const reward = recordBrawlResult(rank);
-    setCookiesEarned(reward);
-  }, [match.phase, match.scores, recordBrawlResult]);
-
-  // Escape & tab visibility pause handling
-  useEffect(() => {
-    if (match.phase !== 'fighting' && match.phase !== 'countdown') {
-      setPaused(false);
-      return;
-    }
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Escape') {
-        setPaused((p) => !p);
-      }
-    };
-    const onVisibility = () => {
-      if (document.hidden) {
-        setPaused(true);
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, [match.phase]);
-
-  const startNewMatch = useCallback(() => {
-    recordedRef.current = false;
-    setCookiesEarned(0);
-    setPaused(false);
+  const handleStartOffline = useCallback(() => {
     setMatchNonce((n) => n + 1);
-    dispatch({
-      type: 'START_MATCH',
-      humanAnimal: selectedAnimal,
-      humanAccessory: equippedAccessory[selectedAnimal] ?? [],
-      botCount,
-      difficulty,
-    });
-  }, [selectedAnimal, equippedAccessory, botCount, difficulty]);
+    setMatchSeed(createMatchSeed());
+    setHud(null);
+    setMatchResult(null);
+    setCookiesEarned(0);
+    setOfflinePhase('playing');
+    playSfx('roundStart');
+  }, []);
 
-  const handleEliminateBatch = useCallback((ids: string[]) => {
-    dispatch({ type: 'ELIMINATE_BATCH', ids });
+  const handleReturnToLobby = useCallback(() => {
+    setOfflinePhase('lobby');
+    setHud(null);
+    setMatchResult(null);
+    setCookiesEarned(0);
+  }, []);
+
+  const handleOfflineMatchOver = useCallback(
+    (result: RoyaleMatchResult) => {
+      if (recordedMatchNonceRef.current !== matchNonce) {
+        recordedMatchNonceRef.current = matchNonce;
+        const localSummary = result.rankings.find(
+          (entry) => entry.id === LOCAL_OFFLINE_ID,
+        );
+        const localPlacement =
+          localSummary?.placement ?? Math.max(1, result.rankings.length);
+        // RoyaleCanvas already plays win/lose SFX when emitting onMatchOver.
+        const reward = recordBrawlResult(localPlacement);
+        setCookiesEarned(reward);
+      }
+      setMatchResult(result);
+      setOfflinePhase('matchOver');
+    },
+    [matchNonce, recordBrawlResult],
+  );
+
+  const handlePickSkill = useCallback((skillId: RoyaleSkillId) => {
+    canvasRef.current?.pickSkill(skillId);
+  }, []);
+
+  const handleVirtualMove = useCallback((x: number, y: number) => {
+    canvasRef.current?.setVirtualMove(x, y);
+  }, []);
+
+  const handleVirtualAction = useCallback(
+    (action: RoyaleTouchAction, pressed: boolean) => {
+      canvasRef.current?.setVirtualAction(action, pressed);
+    },
+    [],
+  );
+
+  const handleTriggerAction = useCallback((action: RoyaleTouchAction) => {
+    canvasRef.current?.triggerVirtualAction(action);
+  }, []);
+
+  const handleToggleSfx = useCallback(() => {
+    updateSettings({ sfxEnabled: !settings.sfxEnabled });
+  }, [settings.sfxEnabled, updateSettings]);
+
+  const handleSwitchToOffline = useCallback(() => {
+    setOfflinePhase('lobby');
+    setPlayMode('offline');
   }, []);
 
   if (playMode === 'online') {
     return (
-      <BrawlOnlineContainer
+      <RoyaleOnlineContainer
         initialRoomCode={initialRoomCode}
-        onSwitchToOffline={() => setPlayMode('offline')}
+        selectedWeapon={selectedWeapon}
+        onSelectWeapon={setSelectedWeapon}
+        onSwitchToOffline={handleSwitchToOffline}
         onBackToModeSelect={onBackToModeSelect}
       />
     );
   }
 
-  if (match.phase === 'setup') {
+  if (offlinePhase === 'lobby') {
     return (
-      <BrawlSetupPanel
+      <RoyaleLobby
+        mode="offline"
         selectedAnimal={selectedAnimal}
-        equippedAccessory={equippedAccessory}
+        selectedWeapon={selectedWeapon}
         cookies={cookies}
-        botCount={botCount}
-        difficulty={difficulty}
+        offlineFighterCount={offlineFighterCount}
+        offlineDifficulty={difficulty}
         onSelectAnimal={selectAnimal}
-        onChangeBotCount={setBotCount}
-        onChangeDifficulty={setDifficulty}
-        onStart={startNewMatch}
-        onOpenOnline={() => setPlayMode('online')}
+        onSelectWeapon={setSelectedWeapon}
+        onChangeOfflineFighterCount={setOfflineFighterCount}
+        onChangeOfflineDifficulty={handleChangeDifficulty}
+        onChangeMode={setPlayMode}
+        onStartOfflineMatch={handleStartOffline}
         onBackToModeSelect={onBackToModeSelect}
       />
     );
   }
 
-  const roundKey = `brawl_m${matchNonce}_r${match.round}`;
-
-  return (
-    <div className="relative h-dvh w-full overflow-hidden bg-[#14243A] select-none">
-      <ArenaScene
-        roundKey={roundKey}
-        fighters={match.fighters}
-        difficulty={match.difficulty}
-        phase={match.phase}
-        paused={paused}
-        consumeInput={consumeInput}
-        onEliminateBatch={handleEliminateBatch}
-        onHudSnapshot={setHud}
-      />
-
-      {match.phase !== 'matchOver' && (
-        <BrawlHud
-          match={match}
-          hud={hud}
-          paused={paused}
-          controlsEnabled={controlsEnabled}
-          pressedSkills={pressedSkills}
-          onTriggerSkill={triggerSkill}
-          onVirtualHold={setVirtualHold}
-          onVirtualMove={setVirtualMove}
-          sfxEnabled={settings.sfxEnabled}
-          onToggleSfx={() =>
-            updateSettings({ sfxEnabled: !settings.sfxEnabled })
-          }
-          onTogglePause={() => setPaused((p) => !p)}
-          onExit={() => dispatch({ type: 'RETURN_TO_SETUP' })}
-        />
-      )}
-
-      {match.phase === 'matchOver' && (
-        <BrawlResult
-          match={match}
+  if (offlinePhase === 'matchOver' && matchResult) {
+    return (
+      <div className="relative h-dvh w-full overflow-hidden bg-[#0B1626] select-none">
+        <RoyaleResult
+          result={matchResult}
+          localFighterId={LOCAL_OFFLINE_ID}
           cookiesEarned={cookiesEarned}
-          onPlayAgain={startNewMatch}
-          onChangeSettings={() => dispatch({ type: 'RETURN_TO_SETUP' })}
+          onPlayAgain={handleStartOffline}
+          onSecondaryAction={handleReturnToLobby}
           onBackToModeSelect={onBackToModeSelect}
         />
-      )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative h-dvh w-full overflow-hidden bg-[#0B1626] select-none">
+      <RoyaleCanvas
+        key={`offline_${matchNonce}`}
+        ref={canvasRef}
+        mode="offline"
+        localId={LOCAL_OFFLINE_ID}
+        roster={roster}
+        seed={matchSeed}
+        difficulty={difficulty}
+        minimapCanvasRef={minimapRef}
+        onHudUpdate={setHud}
+        onMatchOver={handleOfflineMatchOver}
+      />
+
+      <RoyaleHud
+        hud={hud}
+        minimapCanvasRef={minimapRef}
+        onPickSkill={handlePickSkill}
+        onVirtualMove={handleVirtualMove}
+        onVirtualAction={handleVirtualAction}
+        onTriggerAction={handleTriggerAction}
+        sfxEnabled={settings.sfxEnabled}
+        onToggleSfx={handleToggleSfx}
+        onExit={handleReturnToLobby}
+        exitLabel="Về sảnh"
+      />
     </div>
   );
 }

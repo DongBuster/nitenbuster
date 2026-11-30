@@ -114,16 +114,16 @@ export function ModeSelectScreen({
     },
     {
       id: 'brawl',
-      title: 'Brawl Arena 3D',
-      genreBadge: 'Hỗn Chiến Vật Lý · Thời Gian Thực',
+      title: 'Brawl Arena: Weapon Royale',
+      genreBadge: 'Sinh Tồn Vũ Khí 2.5D · Combo & Truy Nã',
       badgeIcon: <Swords className="h-3.5 w-3.5 text-sky-300" />,
       description:
-        'Đấu trường sinh tồn kiểu Party Animals! Di chuyển, đấm, tóm và ném đối thủ khỏi sàn băng lục giác sụp dần để giành cúp qua 3 hiệp.',
+        'Đấu trường cận chiến sinh tồn bản đồ rộng 2.5D! Chọn 1 trong 4 vũ khí cận chiến (Kiếm Băng, Đại Búa Xẻng, Song Đao Móng Vuốt, Thương Băng Dài), nhặt XP lên cấp ghép 8 Bộ Combo Hợp Kích — đúng 01:30 Top 1 Lực Chiến bị lộ diện toàn bản đồ!',
       bannerWebp: '/banners/brawl-arena-banner.webp',
       bannerJpg: '/banners/brawl-arena-banner.jpg',
       bannerAlt:
-        'Nhân vật thú bông va chạm đấm bay đối thủ trên đấu trường băng lục giác sụp dần dưới cực quang',
-      ctaLabel: 'Vào Đấu Trường Brawl Arena',
+        'Các chiến binh thú bông cầm vũ khí băng giá tranh tài trong đấu trường sinh tồn 2.5D dưới bão tuyết',
+      ctaLabel: 'Vào Đấu Trường Weapon Royale',
       cardClass:
         'border-sky-500/35 bg-[#102033] hover:border-sky-400 hover:shadow-[0_22px_46px_rgba(56,189,248,0.2)] has-[button:focus-visible]:outline-sky-300',
       badgeClass: 'border-sky-400/35 bg-sky-400/15 text-sky-200',
@@ -131,9 +131,9 @@ export function ModeSelectScreen({
       ctaClass: 'btn-tactile-sky',
       ctaTextClass: 'text-white',
       specs: [
-        { label: 'Lối chơi', value: 'Thời gian thực' },
-        { label: 'Kỹ năng', value: 'Đấm · Xoay · Tóm · Lăn' },
-        { label: 'Phòng đấu', value: 'Bot & Online 2–8 người' },
+        { label: 'Chế độ', value: 'Cận chiến 2.5D · 4 Vũ khí · 8 Combo' },
+        { label: 'Điểm nhấn', value: 'Lên cấp ghép Combo · Truy Nã 01:30' },
+        { label: 'Phòng đấu', value: 'Bot 8–12 & Online 2–4 người + Bot' },
       ],
       onEnter: onSelectBrawlArena,
     },
