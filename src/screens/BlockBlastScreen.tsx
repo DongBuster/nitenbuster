@@ -38,6 +38,7 @@ import {
   getPlacementPreview,
   placePiece,
   rerollTray,
+  STAGE_WARMUP_TRAYS,
 } from '../blockblast/engine/game';
 import {
   AVATAR_FRAME_MILESTONE_STAGES,
@@ -47,6 +48,7 @@ import {
 import {
   getStageNumber,
   getStageTheme,
+  getStageVipLabel,
   resolveStageColorToken,
   STAGE_THEMES,
   type BoardStageTheme,
@@ -79,6 +81,7 @@ import {
   type BurstEffect,
   type BurstParticle,
 } from '../blockblast/ui/BlockBoard';
+import type { StageTransitionEvent } from '../blockblast/ui/StageTransitionOverlay';
 import { BlockTray, PieceMiniGrid } from '../blockblast/ui/BlockTray';
 import { MascotStage } from '../blockblast/ui/MascotStage';
 import { ScoreHeaderCard } from '../blockblast/ui/ScoreHeaderCard';
@@ -632,15 +635,18 @@ export default function BlockBlastScreen({
   const hoverAnchorRef = useRef<BoardCoord | null>(null);
   const burstCounterRef = useRef<number>(0);
   const scorePulseSeqRef = useRef<number>(0);
+  const stageTransitionSeqRef = useRef<number>(0);
   const burstTimersRef = useRef<Set<number>>(new Set());
   const shakeResetTimerRef = useRef<number | null>(null);
   const placedResetTimerRef = useRef<number | null>(null);
+  const stageTransitionTimerRef = useRef<number | null>(null);
 
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const [dragView, setDragView] = useState<DragVisualState | null>(null);
   const [hoverAnchor, setHoverAnchor] = useState<BoardCoord | null>(null);
   const [bursts, setBursts] = useState<BurstEffect[]>([]);
   const [scorePulse, setScorePulse] = useState<ScorePulseEvent | null>(null);
+  const [stageTransition, setStageTransition] = useState<StageTransitionEvent | null>(null);
   const [boardShake, setBoardShake] = useState<'none' | 'sm' | 'lg'>('none');
   const [recentPlacedCells, setRecentPlacedCells] = useState<readonly { r: number; c: number }[]>([]);
   const [emotion, setEmotion] = useState<Emotion>('idle');
@@ -672,6 +678,7 @@ export default function BlockBlastScreen({
       timers.clear();
       shakeResetTimerRef.current = null;
       placedResetTimerRef.current = null;
+      stageTransitionTimerRef.current = null;
       if (windowDragCleanupRef.current) {
         windowDragCleanupRef.current();
         windowDragCleanupRef.current = null;
@@ -857,12 +864,37 @@ export default function BlockBlastScreen({
       const stagePaletteHexes = stageThemeAfter.palette.map(
         (color) => resolveStageColorToken(color, stageThemeAfter).bgHex,
       );
+
+      if (outcome.stageUp) {
+        if (stageTransitionTimerRef.current !== null) {
+          window.clearTimeout(stageTransitionTimerRef.current);
+          burstTimersRef.current.delete(stageTransitionTimerRef.current);
+        }
+        const transitionSeq = ++stageTransitionSeqRef.current;
+        setStageTransition({
+          seq: transitionSeq,
+          stageNumber: outcome.stageAfter,
+          stageTheme: stageThemeAfter,
+          pointsEarned: outcome.pointsEarned,
+        });
+        const tid = window.setTimeout(() => {
+          burstTimersRef.current.delete(tid);
+          if (stageTransitionTimerRef.current === tid) {
+            stageTransitionTimerRef.current = null;
+            setStageTransition((cur) => (cur?.seq === transitionSeq ? null : cur));
+          }
+        }, 1200);
+        burstTimersRef.current.add(tid);
+        stageTransitionTimerRef.current = tid;
+      }
+
       const callout = buildCallout(
         outcome,
         lineCount,
         isBombBlast,
         stageThemeAfter,
       );
+      const effectiveCallout = outcome.stageUp ? undefined : callout;
       const burstLifetimeMs = isAllClearBurst
         ? BURST_LIFETIME_ALL_CLEAR_MS
         : callout.tier === 'normal'
@@ -912,8 +944,11 @@ export default function BlockBlastScreen({
                 ? outcome.destroyedByBomb
                 : [{ r: options.anchorRow, c: options.anchorCol }],
             colorHex: '#FB7185',
-            label:
-              outcome.pointsEarned > 0 ? `+${outcome.pointsEarned}` : 'BÙM!',
+            label: outcome.stageUp
+              ? undefined
+              : outcome.pointsEarned > 0
+                ? `+${outcome.pointsEarned}`
+                : 'BÙM!',
             xPct: center.xPct,
             yPct: center.yPct,
             kind: 'bomb',
@@ -929,8 +964,9 @@ export default function BlockBlastScreen({
             shockwaveCount: isAllClearBurst
               ? Math.min(6, Math.max(3, stageThemeAfter.shockwaveRings))
               : Math.max(2, Math.min(6, stageThemeAfter.shockwaveRings)),
-            callout,
+            callout: effectiveCallout,
             isAllClear: isAllClearBurst,
+            vfxStyle: stageThemeAfter.vfxStyle,
           },
           burstLifetimeMs,
         );
@@ -978,8 +1014,9 @@ export default function BlockBlastScreen({
               isAllClearBurst,
             ),
             shockwaveCount,
-            callout,
+            callout: effectiveCallout,
             isAllClear: isAllClearBurst,
+            vfxStyle: stageThemeAfter.vfxStyle,
           },
           burstLifetimeMs,
         );
@@ -996,7 +1033,8 @@ export default function BlockBlastScreen({
             xPct: center.xPct,
             yPct: center.yPct,
             kind: 'clear',
-            callout,
+            callout: effectiveCallout,
+            vfxStyle: stageThemeAfter.vfxStyle,
           },
           burstLifetimeMs,
         );
@@ -1150,6 +1188,7 @@ export default function BlockBlastScreen({
     burstTimersRef.current.clear();
     shakeResetTimerRef.current = null;
     placedResetTimerRef.current = null;
+    stageTransitionTimerRef.current = null;
 
     cancelActiveDrag();
 
@@ -1169,6 +1208,7 @@ export default function BlockBlastScreen({
     setSelectedSlot(null);
     setBursts([]);
     setScorePulse(null);
+    setStageTransition(null);
     setBoardShake('none');
     setRecentPlacedCells([]);
     setSettlement(null);
@@ -1863,7 +1903,9 @@ export default function BlockBlastScreen({
                       />
                     ))}
                   </span>
-                  <span>{stageTheme.palette.length} màu sạch</span>
+                  <span className="truncate font-extrabold">
+                    {getStageVipLabel(stageTheme.vipTier)}
+                  </span>
                 </span>
               </div>
 
@@ -1965,7 +2007,9 @@ export default function BlockBlastScreen({
               </div>
 
               <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-bold">
-                {occupiedCells > 0 && occupiedCells <= 28 ? (
+                {state.stageTrayCount > STAGE_WARMUP_TRAYS &&
+                occupiedCells > 0 &&
+                occupiedCells <= 28 ? (
                   <span
                     className="inline-flex items-center gap-1.5"
                     style={{ color: stageTheme.sweepColorHex }}
@@ -2122,6 +2166,7 @@ export default function BlockBlastScreen({
                 reducedMotion={settings.reducedMotion}
                 bursts={bursts}
                 stageTheme={stageTheme}
+                stageTransition={stageTransition}
                 boardShake={boardShake}
                 recentPlacedCells={recentPlacedCells}
                 onBoardCellClick={handleBoardCellClick}

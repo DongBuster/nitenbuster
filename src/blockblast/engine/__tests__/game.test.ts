@@ -26,6 +26,8 @@ import {
   getStageNumber,
   getStageScoreMultiplier,
   getStageTheme,
+  getStageVipLabel,
+  getStageVipTier,
   resolveStageColorToken,
   STAGE_THEMES,
 } from '../stages.ts';
@@ -902,5 +904,77 @@ describe('blockblast board-aware smart spawner & stage progression', () => {
         `expected 2D All Clear solution for 24-cell board on seed ${seed}`,
       );
     }
+  });
+
+  it('assigns monotonic 5-tier VIP architecture and all 6 elemental VFX styles across 20 stages', () => {
+    const seenStyles = new Set<string>();
+    let prevVip = 1;
+    for (const theme of STAGE_THEMES) {
+      assert.equal(theme.vipTier, getStageVipTier(theme.tier));
+      assert.ok(theme.vipTier >= prevVip, `Stage ${theme.tier} vipTier regressed`);
+      prevVip = theme.vipTier;
+      assert.ok(getStageVipLabel(theme.vipTier).includes('VIP'));
+      seenStyles.add(theme.vfxStyle);
+    }
+    assert.equal(seenStyles.size, 6, 'all 6 elemental VFX styles must be mapped across stages');
+  });
+
+  it('suppresses opening-stage All Clear seeding and same-axis 8-bar pairs during the 3-tray stage warm-up', () => {
+    const sixCellGrid = createEmptyGrid();
+    for (let c = 0; c < 6; c++) sixCellGrid[0][c] = { color: 'amber' };
+
+    let warmupFinisherHits = 0;
+    for (let seed = 10; seed < 30; seed++) {
+      const { tray } = spawnSmartTray(sixCellGrid, seed, 10, 1, 0);
+      if (tray.some((p) => p.defId === 'bar_h2')) warmupFinisherHits++;
+    }
+    assert.equal(
+      warmupFinisherHits,
+      0,
+      `warm-up tray should suppress 1-piece All Clear finisher bar_h2 on 6-cell board, got ${warmupFinisherHits}/20`,
+    );
+
+    const empty = createEmptyGrid();
+    let total2D = 0;
+    let totalPieces = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const { tray } = spawnSmartTray(empty, seed, 12, 2, 0);
+      let horizBarSum = 0;
+      let vertBarSum = 0;
+      for (const piece of tray) {
+        totalPieces++;
+        if (piece.width >= 2 && piece.height >= 2) total2D++;
+        if (piece.height === 1 && piece.width >= 2) horizBarSum += piece.width;
+        if (piece.width === 1 && piece.height >= 2) vertBarSum += piece.height;
+      }
+      assert.ok(
+        horizBarSum < 7,
+        `seed ${seed} warm-up empty tray spawned horizontal bars summing to ${horizBarSum}`,
+      );
+      assert.ok(
+        vertBarSum < 7,
+        `seed ${seed} warm-up empty tray spawned vertical bars summing to ${vertBarSum}`,
+      );
+    }
+    assert.ok(
+      total2D / totalPieces >= 0.65,
+      `expected >=65% 2D shapes on opening warm-up trays, got ${total2D}/${totalPieces}`,
+    );
+
+    // Stage Up resets stageTrayCount to 0 (then 1 if tray immediately respawns)
+    const almostEmpty = createEmptyGrid();
+    for (let c = 0; c < 6; c++) almostEmpty[0][c] = { color: 'amber' };
+    const finisher = createTrayPieceFromDef(getPieceDefById('bar_h2')!, 'f_bar2', 'amber');
+    const keepPiece = createTrayPieceFromDef(getPieceDefById('square_2')!, 'f_sq2', 'amber');
+    const midStageState = {
+      ...createInitialState(77),
+      grid: almostEmpty,
+      tray: [finisher, keepPiece, null],
+      stageTrayCount: 6,
+    };
+    const outcome = placePiece(midStageState, 0, 0, 6, false);
+    assert.ok(outcome);
+    assert.equal(outcome.stageUp, true);
+    assert.equal(outcome.nextState.stageTrayCount, 0);
   });
 });

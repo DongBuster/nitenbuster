@@ -34,6 +34,8 @@ const SNUG_SLOT1_SCORE_THRESHOLD = 105;
 const SINGLE_ALL_CLEAR_MAX_OCCUPIED = 26;
 const MULTI_ALL_CLEAR_MAX_OCCUPIED = 28;
 const CLEANUP_BIAS_MAX_OCCUPIED = 32;
+/** Number of opening trays per Stage where All Clear seeding is suppressed to prevent instant stage-skips. */
+export const STAGE_WARMUP_TRAYS = 3;
 const ORTHOGONAL_DIRS: readonly (readonly [number, number])[] = [
   [-1, 0],
   [1, 0],
@@ -402,6 +404,31 @@ function isNeighborBlockedAfterClear(
   return grid[r][c] !== null || isCellInDefPlacement(defPiece, row, col, r, c);
 }
 
+function isTwoDimensionalShape(defPiece: PieceDef): boolean {
+  return defPiece.width >= 2 && defPiece.height >= 2;
+}
+
+function wouldFormWarmupStraightBarClear(
+  defPiece: PieceDef,
+  usedIds: ReadonlySet<string>,
+): boolean {
+  const isHorizBar = defPiece.height === 1 && defPiece.width >= 2;
+  const isVertBar = defPiece.width === 1 && defPiece.height >= 2;
+  if (!isHorizBar && !isVertBar) return false;
+
+  let sameAxisSum = isHorizBar ? defPiece.width : defPiece.height;
+  for (const id of usedIds) {
+    const existing = BLOCK_PIECES.find((p) => p.id === id);
+    if (!existing) continue;
+    if (isHorizBar && existing.height === 1 && existing.width >= 2) {
+      sameAxisSum += existing.width;
+    } else if (isVertBar && existing.width === 1 && existing.height >= 2) {
+      sameAxisSum += existing.height;
+    }
+  }
+  return sameAxisSum >= 7;
+}
+
 function scorePlacementFit(
   grid: Grid,
   defPiece: PieceDef,
@@ -410,6 +437,7 @@ function scorePlacementFit(
   occupiedBefore: number,
   rowEmpty: readonly number[],
   colEmpty: readonly number[],
+  allowAllClearBonus = true,
 ): { score: number; isAllClear: boolean } {
   const { clearedRowMask, clearedColMask, clearCount } = countClearedLineMasks(
     defPiece,
@@ -472,7 +500,7 @@ function scorePlacementFit(
     clearCount > 0 &&
     occupiedBefore <= SINGLE_ALL_CLEAR_MAX_OCCUPIED &&
     isGridEmptyAfterClear(grid, defPiece, row, col, clearedRowMask, clearedColMask);
-  const allClearBonus = isAllClear ? 220 : 0;
+  const allClearBonus = allowAllClearBonus && isAllClear ? 220 : 0;
 
   let cleanupBias = 0;
   if (occupiedBefore >= 1 && occupiedBefore <= CLEANUP_BIAS_MAX_OCCUPIED && clearCount > 0) {
@@ -526,6 +554,7 @@ function findBestPlacementForDef(
   occupiedBefore: number,
   rowEmpty: readonly number[],
   colEmpty: readonly number[],
+  allowAllClearBonus = true,
 ): { row: number; col: number; score: number; isAllClear: boolean } | null {
   let best: { row: number; col: number; score: number; isAllClear: boolean } | null = null;
   for (let r = 0; r <= BOARD_SIZE - defPiece.height; r++) {
@@ -539,6 +568,7 @@ function findBestPlacementForDef(
         occupiedBefore,
         rowEmpty,
         colEmpty,
+        allowAllClearBonus,
       );
       if (best === null || fit.score > best.score) {
         best = { row: r, col: c, score: fit.score, isAllClear: fit.isAllClear };
@@ -632,6 +662,7 @@ function pickSmartPieceForSlot(
   largeCount: number,
   smallCount: number,
   usedIds: ReadonlySet<string>,
+  isStageWarmup = false,
 ): {
   defPiece: PieceDef;
   placement: { row: number; col: number } | null;
@@ -641,6 +672,7 @@ function pickSmartPieceForSlot(
   const occupied = countOccupiedCells(simGrid);
   const fillRatio = occupied / (BOARD_SIZE * BOARD_SIZE);
   const { rowEmpty, colEmpty } = buildLineEmptyCounts(simGrid);
+  const allowAllClearAssist = !isStageWarmup;
 
   const groupRoll = nextRandom(rng);
   rng = groupRoll.nextState;
@@ -657,11 +689,28 @@ function pickSmartPieceForSlot(
   if (occupied === 0) {
     const inGroup = BLOCK_PIECES.filter((p) => p.group === targetGroup);
     const uniqueInGroup = inGroup.filter((p) => !usedIds.has(p.id));
-    const pool = uniqueInGroup.length > 0 ? uniqueInGroup : inGroup;
+    let pool = uniqueInGroup.length > 0 ? uniqueInGroup : inGroup;
+    if (isStageWarmup) {
+      // During the opening trays of a new Stage, favor 2D polyominoes on empty boards
+      // and avoid straight-bar pairs that let players instantly clear a single row to skip Stage.
+      const nonBarPair = pool.filter((p) => !wouldFormWarmupStraightBarClear(p, usedIds));
+      if (nonBarPair.length > 0) pool = nonBarPair;
+      if (slotIndex < 2) {
+        const twoD = pool.filter(isTwoDimensionalShape);
+        if (twoD.length > 0) pool = twoD;
+      }
+    }
     const fittingPool = pool
       .map((defPiece) => ({
         defPiece,
-        best: findBestPlacementForDef(simGrid, defPiece, occupied, rowEmpty, colEmpty),
+        best: findBestPlacementForDef(
+          simGrid,
+          defPiece,
+          occupied,
+          rowEmpty,
+          colEmpty,
+          allowAllClearAssist,
+        ),
       }))
       .filter(
         (
@@ -689,7 +738,14 @@ function pickSmartPieceForSlot(
 
   const fitting: ScoredPlacement[] = [];
   for (const defPiece of BLOCK_PIECES) {
-    const best = findBestPlacementForDef(simGrid, defPiece, occupied, rowEmpty, colEmpty);
+    const best = findBestPlacementForDef(
+      simGrid,
+      defPiece,
+      occupied,
+      rowEmpty,
+      colEmpty,
+      allowAllClearAssist,
+    );
     if (best !== null) {
       fitting.push({
         defPiece,
@@ -709,13 +765,22 @@ function pickSmartPieceForSlot(
     return { defPiece, placement: null, nextPrng: roll.nextState };
   }
 
-  const baseFillRatio = getBoardFillRatio(baseGrid);
+  const baseOccupied = countOccupiedCells(baseGrid);
+  const baseFillRatio = baseOccupied / (BOARD_SIZE * BOARD_SIZE);
   const { rowEmpty: baseRowEmpty, colEmpty: baseColEmpty } = buildLineEmptyCounts(baseGrid);
+  const warmupBlockedFinishers =
+    isStageWarmup && baseOccupied >= 1 && baseOccupied <= 12
+      ? new Set(findAllClearFinishers(baseGrid, new Set()).map((f) => f.defPiece.id))
+      : null;
   const maxLargePerTray = trayCounter >= 35 && baseFillRatio < 0.28 ? 2 : 1;
   const inCleanupFunnel = occupied >= 1 && occupied <= 20;
   const safeFitting = fitting.filter((c) => {
+    if (isStageWarmup && (occupied <= 12 || baseOccupied <= 12)) {
+      if (c.isAllClear || warmupBlockedFinishers?.has(c.defPiece.id)) return false;
+      if (baseOccupied === 0 && wouldFormWarmupStraightBarClear(c.defPiece, usedIds)) return false;
+    }
     if (c.defPiece.group === 'large') {
-      if (largeCount >= maxLargePerTray && !c.isAllClear) return false;
+      if (largeCount >= maxLargePerTray && (!allowAllClearAssist || !c.isAllClear)) return false;
       // Avoid dumping non-clearing large blocks while the board is in the cleanup funnel (1..20 cells).
       if (inCleanupFunnel && !c.isAllClear && c.score < 140) return false;
       return isLargePieceSafeOnGrid(
@@ -739,7 +804,7 @@ function pickSmartPieceForSlot(
   const pool = unique.length > 0 ? unique : candidatePool;
   pool.sort((a, b) => b.score - a.score);
 
-  const allClearPool = pool.filter((c) => c.isAllClear);
+  const allClearPool = allowAllClearAssist ? pool.filter((c) => c.isAllClear) : [];
   if (allClearPool.length > 0) {
     const top = allClearPool.slice(0, SLOT_PRIMARY_WEIGHTS.length);
     const weights = top.map((_, idx) => SLOT_PRIMARY_WEIGHTS[idx] * ALL_CLEAR_WEIGHT_MULTIPLIER);
@@ -1120,14 +1185,18 @@ export function spawnSmartTray(
   prngState: number,
   trayCounter: number,
   allClears = 0,
+  stageTrayCount = STAGE_WARMUP_TRAYS,
 ): { tray: TrayPiece[]; nextPrng: number; nextTrayCounter: number } {
   let rng = prngState;
   const stage = getStageNumber(allClears);
+  const isStageWarmup = stageTrayCount < STAGE_WARMUP_TRAYS;
   const usedIds = new Set<string>();
   let largeCount = 0;
   let smallCount = 0;
 
-  const allClearPlan = findAllClearTrayPlan(grid, trayCounter, rng);
+  const allClearPlan = isStageWarmup
+    ? null
+    : findAllClearTrayPlan(grid, trayCounter, rng);
   if (allClearPlan) {
     rng = allClearPlan.nextPrng;
     const chosenDefs: PieceDef[] = [...allClearPlan.planDefs];
@@ -1208,6 +1277,7 @@ export function spawnSmartTray(
       largeCount,
       smallCount,
       usedIds,
+      isStageWarmup,
     );
     rng = picked.nextPrng;
     usedIds.add(picked.defPiece.id);
@@ -1270,7 +1340,7 @@ function applyStageProgression(
 export function createInitialState(seed: number): BlastGameState {
   const safeSeed = Number.isFinite(seed) ? Math.floor(seed) | 0 : 1;
   const grid = createEmptyGrid();
-  const spawned = spawnSmartTray(grid, safeSeed, 1, 0);
+  const spawned = spawnSmartTray(grid, safeSeed, 1, 0, 0);
   return {
     grid,
     tray: spawned.tray,
@@ -1287,6 +1357,7 @@ export function createInitialState(seed: number): BlastGameState {
     phase: 'playing',
     prngState: spawned.nextPrng,
     trayCounter: spawned.nextTrayCounter,
+    stageTrayCount: 1,
   };
 }
 
@@ -1317,12 +1388,20 @@ function resolvePostActionPhase(
   let nextTray = state.tray;
   let nextPrng = state.prngState;
   let nextTrayCounter = state.trayCounter;
+  let nextStageTrayCount = state.stageTrayCount;
 
   if (nextTray.every((slot) => slot === null)) {
-    const spawned = spawnSmartTray(nextGrid, nextPrng, nextTrayCounter, state.allClears);
+    const spawned = spawnSmartTray(
+      nextGrid,
+      nextPrng,
+      nextTrayCounter,
+      state.allClears,
+      nextStageTrayCount,
+    );
     nextTray = spawned.tray;
     nextPrng = spawned.nextPrng;
     nextTrayCounter = spawned.nextTrayCounter;
+    nextStageTrayCount++;
   }
 
   let nextPhase = state.phase;
@@ -1342,6 +1421,7 @@ function resolvePostActionPhase(
     tray: nextTray,
     prngState: nextPrng,
     trayCounter: nextTrayCounter,
+    stageTrayCount: nextStageTrayCount,
     phase: nextPhase,
   };
 }
@@ -1377,6 +1457,7 @@ export function placePiece(
       movesCount: state.movesCount + 1,
       allClears: staged.allClears,
       prngState: staged.nextPrng,
+      stageTrayCount: stageUp ? 0 : state.stageTrayCount,
     };
     const nextState = resolvePostActionPhase(baseState, canOfferRescue);
     return {
@@ -1446,6 +1527,7 @@ export function placePiece(
     movesCount: state.movesCount + 1,
     allClears: staged.allClears,
     prngState: staged.nextPrng,
+    stageTrayCount: stageUp ? 0 : state.stageTrayCount,
   };
 
   const nextState = resolvePostActionPhase(baseState, canOfferRescue);
@@ -1495,6 +1577,7 @@ export function detonateCandyBombAt(
     score: state.score + pointsEarned,
     allClears: staged.allClears,
     prngState: staged.nextPrng,
+    stageTrayCount: stageUp ? 0 : state.stageTrayCount,
     candyBombUsed: true,
     rescueDeclined: false,
     phase: 'playing',
@@ -1528,6 +1611,7 @@ export function rerollTray(
     state.prngState,
     state.trayCounter,
     state.allClears,
+    Math.max(0, state.stageTrayCount - 1),
   );
   return resolvePostActionPhase(
     {

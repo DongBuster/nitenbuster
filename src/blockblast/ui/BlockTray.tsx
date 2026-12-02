@@ -78,7 +78,9 @@ export function PieceMiniGrid({
           <div
             key={key}
             aria-hidden="true"
-            className={`relative flex items-center justify-center overflow-hidden rounded-[4px] border ${stageTheme.tileFinishClass}`}
+            className={`relative flex items-center justify-center overflow-hidden rounded-[4px] border ${stageTheme.tileFinishClass} ${
+              stageTheme.vipTier >= 3 ? 'bb-vip-tile-sheen' : ''
+            }`}
             style={{
               backgroundColor: token.bgHex,
               borderColor: token.borderHex,
@@ -231,7 +233,11 @@ export const BlockTray = memo(function BlockTray({
                 ? { borderColor: '#FCD34D' }
                 : isDragging
                   ? { borderColor: 'rgba(252, 211, 77, 0.4)' }
-                  : undefined
+                  : stageTheme.vipTier >= 4
+                    ? {
+                        boxShadow: `inset 0 1px 0 ${stageTheme.sweepColorHex}66, 0 5px 0 rgba(0,0,0,0.48), 0 8px 18px ${stageTheme.accentHex}28`,
+                      }
+                    : undefined
             }
           >
             <PieceMiniGrid

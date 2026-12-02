@@ -59,6 +59,8 @@ export interface BlastGameState {
   phase: GamePhase;
   prngState: number;
   trayCounter: number;
+  /** Number of trays spawned within the current Stage (resets to 0 on Stage Up). */
+  stageTrayCount: number;
 }
 
 export interface PlacementPreview {

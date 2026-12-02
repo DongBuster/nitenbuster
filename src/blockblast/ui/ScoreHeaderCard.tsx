@@ -205,6 +205,16 @@ export function ScoreHeaderCard({
       aria-label="Bảng điểm hiện tại trên bàn cờ"
       className={`relative w-full max-w-[492px] overflow-hidden rounded-2xl border-2 px-3.5 py-1.5 transition-[background,border-color,box-shadow] duration-500 sm:rounded-3xl sm:px-4 sm:py-2 ${stageVisual.cardClass}`}
     >
+      {/* Tier 3+ VIP top edge shimmer highlight */}
+      {stageTheme.vipTier >= 3 && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-4 top-0 h-[2px] rounded-full opacity-90"
+          style={{
+            background: `linear-gradient(90deg, transparent 0%, ${stageTheme.sweepColorHex} 50%, transparent 100%)`,
+          }}
+        />
+      )}
       {/* Compositor glow ring when clearing lines, combos, or All Clear */}
       {showHalo && visiblePulse && (
         <span

@@ -23,6 +23,16 @@ export type StageThemeId =
   | 'supernova_core'
   | 'astral_sovereign';
 
+export type StageVfxStyle =
+  | 'ember'
+  | 'frost'
+  | 'blossom'
+  | 'royal'
+  | 'slash'
+  | 'cosmic';
+
+export type StageVipTier = 1 | 2 | 3 | 4 | 5;
+
 export interface StageColorOverride {
   readonly label?: string;
   readonly bgHex: string;
@@ -44,6 +54,8 @@ export interface BoardStageTheme {
   readonly tier: number;
   readonly id: StageThemeId;
   readonly name: string;
+  readonly vipTier: StageVipTier;
+  readonly vfxStyle: StageVfxStyle;
   readonly palette: readonly BlockColor[];
   readonly particleCount: number;
   readonly allClearParticleCount: number;
@@ -68,6 +80,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 1,
     id: 'timber',
     name: 'Cabin Gỗ Ấm',
+    vipTier: 1,
+    vfxStyle: 'ember',
     palette: ['amber', 'orange'],
     particleCount: 10,
     allClearParticleCount: 28,
@@ -100,6 +114,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 2,
     id: 'aurora',
     name: 'Hồ Băng Cực Quang',
+    vipTier: 1,
+    vfxStyle: 'frost',
     palette: ['sky', 'emerald'],
     particleCount: 14,
     allClearParticleCount: 34,
@@ -123,6 +139,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 3,
     id: 'sakura',
     name: 'Đêm Kẹo Anh Đào',
+    vipTier: 1,
+    vfxStyle: 'blossom',
     palette: ['rose', 'violet'],
     particleCount: 18,
     allClearParticleCount: 38,
@@ -155,6 +173,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 4,
     id: 'royal',
     name: 'Thánh Đường Hoàng Kim',
+    vipTier: 2,
+    vfxStyle: 'royal',
     palette: ['amber', 'rose'],
     particleCount: 22,
     allClearParticleCount: 44,
@@ -194,6 +214,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 5,
     id: 'celestial',
     name: 'Tinh Tú Huyền Thoại',
+    vipTier: 2,
+    vfxStyle: 'cosmic',
     palette: ['violet', 'sky'],
     particleCount: 28,
     allClearParticleCount: 56,
@@ -233,6 +255,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 6,
     id: 'inferno',
     name: 'Hỏa Ngục Dung Nham',
+    vipTier: 2,
+    vfxStyle: 'ember',
     palette: ['orange', 'rose'],
     particleCount: 32,
     allClearParticleCount: 62,
@@ -272,6 +296,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 7,
     id: 'emerald_jade',
     name: 'Đền Ngọc Lục Bảo',
+    vipTier: 3,
+    vfxStyle: 'blossom',
     palette: ['emerald', 'amber'],
     particleCount: 36,
     allClearParticleCount: 68,
@@ -311,6 +337,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 8,
     id: 'cyber_neon',
     name: 'Phố Đêm Cyber Neon',
+    vipTier: 3,
+    vfxStyle: 'cosmic',
     palette: ['sky', 'rose'],
     particleCount: 40,
     allClearParticleCount: 74,
@@ -350,6 +378,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 9,
     id: 'eclipse',
     name: 'Nhật Thực Huyết Nguyệt',
+    vipTier: 3,
+    vfxStyle: 'slash',
     palette: ['violet', 'orange'],
     particleCount: 44,
     allClearParticleCount: 80,
@@ -389,6 +419,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 10,
     id: 'prism_eternal',
     name: 'Đỉnh Cao Thái Cực Prism',
+    vipTier: 3,
+    vfxStyle: 'cosmic',
     palette: ['amber', 'violet'],
     particleCount: 48,
     allClearParticleCount: 88,
@@ -428,6 +460,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 11,
     id: 'abyss_ocean',
     name: 'Đại Dương Thẳm Sâu',
+    vipTier: 4,
+    vfxStyle: 'frost',
     palette: ['sky', 'emerald'],
     particleCount: 52,
     allClearParticleCount: 94,
@@ -467,6 +501,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 12,
     id: 'golden_pharaoh',
     name: 'Kim Tự Tháp Hoàng Kim',
+    vipTier: 4,
+    vfxStyle: 'royal',
     palette: ['amber', 'sky'],
     particleCount: 56,
     allClearParticleCount: 100,
@@ -506,6 +542,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 13,
     id: 'crimson_samurai',
     name: 'Huyết Kiếm Võ Sĩ',
+    vipTier: 4,
+    vfxStyle: 'slash',
     palette: ['rose', 'amber'],
     particleCount: 60,
     allClearParticleCount: 106,
@@ -545,6 +583,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 14,
     id: 'frost_valkyrie',
     name: 'Băng Giáp Bắc Cực',
+    vipTier: 4,
+    vfxStyle: 'frost',
     palette: ['sky', 'violet'],
     particleCount: 64,
     allClearParticleCount: 112,
@@ -584,6 +624,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 15,
     id: 'solar_phoenix',
     name: 'Phượng Hoàng Thái Dương',
+    vipTier: 4,
+    vfxStyle: 'ember',
     palette: ['orange', 'amber'],
     particleCount: 68,
     allClearParticleCount: 118,
@@ -623,6 +665,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 16,
     id: 'void_nebula',
     name: 'Tinh Vân Hư Không',
+    vipTier: 5,
+    vfxStyle: 'cosmic',
     palette: ['violet', 'rose'],
     particleCount: 72,
     allClearParticleCount: 124,
@@ -662,6 +706,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 17,
     id: 'jade_dragon',
     name: 'Thanh Long Bích Ngọc',
+    vipTier: 5,
+    vfxStyle: 'blossom',
     palette: ['emerald', 'sky'],
     particleCount: 76,
     allClearParticleCount: 130,
@@ -701,6 +747,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 18,
     id: 'arcane_clockwork',
     name: 'Đồng Hồ Ma Pháp',
+    vipTier: 5,
+    vfxStyle: 'royal',
     palette: ['amber', 'violet'],
     particleCount: 80,
     allClearParticleCount: 136,
@@ -740,6 +788,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 19,
     id: 'supernova_core',
     name: 'Lõi Siêu Tân Tinh',
+    vipTier: 5,
+    vfxStyle: 'cosmic',
     palette: ['rose', 'sky'],
     particleCount: 84,
     allClearParticleCount: 142,
@@ -779,6 +829,8 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     tier: 20,
     id: 'astral_sovereign',
     name: 'Chí Tôn Ngân Hà',
+    vipTier: 5,
+    vfxStyle: 'cosmic',
     palette: ['amber', 'emerald'],
     particleCount: 88,
     allClearParticleCount: 150,
@@ -838,6 +890,32 @@ export function resolveStageColorToken(
 export function getStageNumber(allClears: number): number {
   if (!Number.isFinite(allClears) || allClears <= 0) return 1;
   return Math.floor(allClears) + 1;
+}
+
+/** Returns progressive VIP board architecture tier (1..5) for a 1-based stage number. */
+export function getStageVipTier(stageNumber: number): StageVipTier {
+  const safe = Number.isFinite(stageNumber) ? Math.floor(stageNumber) : 1;
+  if (safe >= 16) return 5;
+  if (safe >= 11) return 4;
+  if (safe >= 7) return 3;
+  if (safe >= 4) return 2;
+  return 1;
+}
+
+/** Returns a concise Vietnamese VIP tier label for UI badges and stage transition callouts. */
+export function getStageVipLabel(vipTier: StageVipTier): string {
+  switch (vipTier) {
+    case 5:
+      return 'VIP V · Chí Tôn';
+    case 4:
+      return 'VIP IV · Thần Thoại';
+    case 3:
+      return 'VIP III · Hoàng Gia';
+    case 2:
+      return 'VIP II · Đúc Nổi';
+    default:
+      return 'VIP I · Khởi Nguyên';
+  }
 }
 
 /**

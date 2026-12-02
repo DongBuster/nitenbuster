@@ -367,6 +367,127 @@ dialog::backdrop {
     .bb-stage-aura:not(.bb-no-motion) {
       animation: bb-stage-aura 3.8s ease-in-out infinite;
     }
+
+    /* Progressive 5-Tier VIP Board Animations (compositor-only, opted-in under no-preference) */
+    .bb-vip-conic-spin:not(.bb-no-motion) {
+      animation: bb-vip-spin 6.5s linear infinite;
+      will-change: transform;
+    }
+
+    .bb-vip-rune-orbit:not(.bb-no-motion) {
+      animation: bb-vip-spin 28s linear infinite;
+      will-change: transform;
+    }
+
+    .bb-vip-mote:not(.bb-no-motion) {
+      animation: bb-vip-mote-float var(--bb-mote-dur, 4.8s) ease-in-out infinite;
+      will-change: transform, opacity;
+    }
+
+    .bb-vip-sovereign-pulse:not(.bb-no-motion) {
+      animation: bb-vip-sovereign-pulse 3.2s ease-in-out infinite;
+      will-change: transform, opacity;
+    }
+
+    /* 6 Elemental Burst VFX (compositor-only) */
+    .bb-vfx-ember-rise:not(.bb-no-motion) {
+      animation: bb-vfx-ember-rise 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    .bb-vfx-frost-shatter:not(.bb-no-motion) {
+      animation: bb-vfx-frost-shatter 0.68s cubic-bezier(0.18, 0.9, 0.25, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    .bb-vfx-blossom-drift:not(.bb-no-motion) {
+      animation: bb-vfx-blossom-drift 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    .bb-vfx-royal-gleam:not(.bb-no-motion) {
+      animation: bb-vfx-royal-gleam 0.76s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    .bb-vfx-slash-arc:not(.bb-no-motion) {
+      animation: bb-vfx-slash-arc 0.56s cubic-bezier(0.12, 0.9, 0.22, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    .bb-vfx-cosmic-vortex:not(.bb-no-motion) {
+      animation: bb-vfx-cosmic-vortex 0.84s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    /* Stage Transition Overlay (~1.15s non-blocking portal reveal) */
+    .bb-stage-portal-ember:not(.bb-no-motion) {
+      animation: bb-stage-portal-rise 1.08s cubic-bezier(0.18, 0.88, 0.28, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    .bb-stage-portal-frost:not(.bb-no-motion) {
+      animation: bb-stage-portal-iris 1.08s cubic-bezier(0.2, 0.86, 0.28, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    .bb-stage-portal-blossom:not(.bb-no-motion) {
+      animation: bb-stage-portal-sweep 1.12s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    .bb-stage-portal-royal:not(.bb-no-motion) {
+      animation: bb-stage-portal-gate 1.08s cubic-bezier(0.18, 0.9, 0.24, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    .bb-stage-portal-slash:not(.bb-no-motion) {
+      animation: bb-stage-portal-slash 0.96s cubic-bezier(0.12, 0.92, 0.2, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    .bb-stage-portal-cosmic:not(.bb-no-motion) {
+      animation: bb-stage-portal-cosmic 1.12s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    .bb-stage-banner-enter:not(.bb-no-motion) {
+      animation: bb-stage-banner-enter 1.15s cubic-bezier(0.18, 0.95, 0.28, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    .bb-stage-morph-ring:not(.bb-no-motion) {
+      animation: bb-stage-morph-ring 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+      will-change: transform, opacity;
+    }
+  }
+
+  /* VIP Conic Light-Trace Border Mask (Tier 3+) */
+  .bb-vip-conic-mask {
+    padding: 2px;
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+
+  /* Subtle VIP tile surface gloss (Tier 3+) */
+  .bb-vip-tile-sheen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.08) 38%,
+      transparent 54%,
+      rgba(255, 255, 255, 0.14) 100%
+    );
   }
 
   .bb-score-digits {
@@ -1372,5 +1493,300 @@ dialog::backdrop {
   50% {
     opacity: 0.92;
     transform: scale(1.008);
+  }
+}
+
+@keyframes bb-vip-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bb-vip-mote-float {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: translate3d(0, 0, 0) scale(0.82);
+  }
+  50% {
+    opacity: 0.92;
+    transform: translate3d(var(--bb-mx, 4px), var(--bb-my, -9px), 0) scale(1.18);
+  }
+}
+
+@keyframes bb-vip-sovereign-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.98;
+    transform: scale(1.014);
+  }
+}
+
+@keyframes bb-vfx-ember-rise {
+  0% {
+    opacity: 0.98;
+    transform: translate3d(-50%, -50%, 0) scale(1.15) rotate(0deg);
+  }
+  65% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(
+        calc(-50% + var(--bb-dx, 0px) * 0.72),
+        calc(-50% + var(--bb-dy, 0px) - 38px),
+        0
+      )
+      scale(0.18)
+      rotate(var(--bb-rot, 120deg));
+  }
+}
+
+@keyframes bb-vfx-frost-shatter {
+  0% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale(0.55) rotate(0deg);
+  }
+  30% {
+    opacity: 0.96;
+    transform: translate3d(
+        calc(-50% + var(--bb-dx, 0px) * 0.45),
+        calc(-50% + var(--bb-dy, 0px) * 0.45),
+        0
+      )
+      scale(1.18)
+      rotate(60deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(
+        calc(-50% + var(--bb-dx, 0px)),
+        calc(-50% + var(--bb-dy, 0px)),
+        0
+      )
+      scale(0.2)
+      rotate(var(--bb-rot, 180deg));
+  }
+}
+
+@keyframes bb-vfx-blossom-drift {
+  0% {
+    opacity: 0.96;
+    transform: translate3d(-50%, -50%, 0) scale(0.75) rotate(0deg);
+  }
+  45% {
+    opacity: 0.92;
+    transform: translate3d(
+        calc(-50% + var(--bb-dx, 0px) * 0.55 + 10px),
+        calc(-50% + var(--bb-dy, 0px) * 0.42 - 8px),
+        0
+      )
+      scale(1.08)
+      rotate(120deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(
+        calc(-50% + var(--bb-dx, 0px) * 1.15),
+        calc(-50% + var(--bb-dy, 0px) + 18px),
+        0
+      )
+      scale(0.35)
+      rotate(var(--bb-rot, 280deg));
+  }
+}
+
+@keyframes bb-vfx-royal-gleam {
+  0% {
+    opacity: 0.98;
+    transform: translate3d(-50%, -50%, 0) scale(0.4) rotate(0deg);
+  }
+  26% {
+    opacity: 1;
+    transform: translate3d(
+        calc(-50% + var(--bb-dx, 0px) * 0.32),
+        calc(-50% + var(--bb-dy, 0px) * 0.32),
+        0
+      )
+      scale(1.32)
+      rotate(45deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(
+        calc(-50% + var(--bb-dx, 0px)),
+        calc(-50% + var(--bb-dy, 0px)),
+        0
+      )
+      scale(0.14)
+      rotate(var(--bb-rot, 135deg));
+  }
+}
+
+@keyframes bb-vfx-slash-arc {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) rotate(var(--bb-slash-deg, -28deg)) scaleX(0.08)
+      scaleY(0.5);
+  }
+  24% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) rotate(var(--bb-slash-deg, -28deg)) scaleX(1.12)
+      scaleY(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) rotate(var(--bb-slash-deg, -28deg)) scaleX(1.3)
+      scaleY(0.2);
+  }
+}
+
+@keyframes bb-vfx-cosmic-vortex {
+  0% {
+    opacity: 0.96;
+    transform: translate3d(-50%, -50%, 0) scale(0.38) rotate(0deg);
+  }
+  42% {
+    opacity: 0.85;
+    transform: translate3d(-50%, -50%, 0) scale(1.22) rotate(95deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(1.92) rotate(210deg);
+  }
+}
+
+@keyframes bb-stage-portal-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 32%, 0) scaleY(0.65);
+  }
+  28% {
+    opacity: 0.88;
+    transform: translate3d(0, 0, 0) scaleY(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -24%, 0) scaleY(1.14);
+  }
+}
+
+@keyframes bb-stage-portal-iris {
+  0% {
+    opacity: 0;
+    transform: scale(0.35) rotate(-18deg);
+  }
+  32% {
+    opacity: 0.9;
+    transform: scale(1.02) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.18) rotate(16deg);
+  }
+}
+
+@keyframes bb-stage-portal-sweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(-22%, 14%, 0) rotate(-6deg) scale(0.92);
+  }
+  34% {
+    opacity: 0.86;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(20%, -14%, 0) rotate(6deg) scale(1.08);
+  }
+}
+
+@keyframes bb-stage-portal-gate {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.18);
+  }
+  30% {
+    opacity: 0.9;
+    transform: scaleX(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.12);
+  }
+}
+
+@keyframes bb-stage-portal-slash {
+  0% {
+    opacity: 0;
+    transform: rotate(-32deg) scaleX(0.05) scaleY(0.3);
+  }
+  22% {
+    opacity: 1;
+    transform: rotate(-32deg) scaleX(1.22) scaleY(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-32deg) scaleX(1.42) scaleY(0.18);
+  }
+}
+
+@keyframes bb-stage-portal-cosmic {
+  0% {
+    opacity: 0;
+    transform: scale(0.28) rotate(-45deg);
+  }
+  35% {
+    opacity: 0.94;
+    transform: scale(1.04) rotate(12deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.24) rotate(65deg);
+  }
+}
+
+@keyframes bb-stage-banner-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -44%, 0) scale(0.72);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(-50%, -52%, 0) scale(1.06);
+  }
+  34% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -58%, 0) scale(0.95);
+  }
+}
+
+@keyframes bb-stage-morph-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  25% {
+    opacity: 0.96;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.07);
   }
 }
