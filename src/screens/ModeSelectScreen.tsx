@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ArrowRight,
   Boxes,
@@ -6,12 +6,14 @@ import {
   Flame,
   Gamepad2,
   LayoutGrid,
+  ShoppingBag,
   Sparkles,
   Swords,
   Trophy,
   Users,
 } from 'lucide-react';
 import { playSfx } from '../audio/soundEngine';
+import { CookieShopModal } from '../components/Modals/RulesModal';
 import {
   AccountPillButton,
   type AccountModalInitialTab,
@@ -85,6 +87,7 @@ export function ModeSelectScreen({
     coopLevelRecords,
     survivalBestScore,
   } = useProfileStore();
+  const [showShop, setShowShop] = useState<boolean>(false);
 
   const gameModes: readonly GameModeEntry[] = [
     {
@@ -281,11 +284,33 @@ export function ModeSelectScreen({
                 onOpenLeaderboard={onOpenLeaderboard}
               />
 
-              {/* Cookies Stat */}
-              <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-black/35 px-3.5 py-2 text-sm font-black text-amber-200 shadow-inner">
+              {/* Cookies Stat (clicks through to Cookie Shop) */}
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('click');
+                  setShowShop(true);
+                }}
+                title="Mở Cửa Hàng Phụ Kiện Cookies"
+                aria-label={`Ví ${cookies.toLocaleString()} Cookies — Mở Cửa Hàng Phụ Kiện`}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-amber-400/35 bg-black/35 px-3.5 py-2 text-sm font-black text-amber-200 shadow-inner transition-colors hover:border-amber-300 hover:bg-amber-950/55 focus-visible:outline-2 focus-visible:outline-amber-300"
+              >
                 <Cookie className="h-4 w-4 text-amber-400" />
                 <span>{cookies.toLocaleString()} Cookies</span>
-              </div>
+              </button>
+
+              {/* Cookie Accessories Shop Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('click');
+                  setShowShop(true);
+                }}
+                className="btn-tactile-wood inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-amber-400/45 px-3.5 py-2 text-xs font-extrabold text-amber-200 transition-colors hover:border-amber-300 hover:bg-amber-950/45 focus-visible:outline-2 focus-visible:outline-amber-300"
+              >
+                <ShoppingBag className="h-3.5 w-3.5 text-amber-400" />
+                <span>Cửa Hàng</span>
+              </button>
 
               {/* Win/Played Stat */}
               <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-900/50 bg-black/35 px-3.5 py-2 text-xs font-bold text-amber-100/90 shadow-inner">
@@ -435,6 +460,8 @@ export function ModeSelectScreen({
           Dùng chung bộ 8 nhân vật, 15 phụ kiện phối đồ và ví Cookies giữa cả sáu chế độ.
         </footer>
       </div>
+
+      <CookieShopModal isOpen={showShop} onClose={() => setShowShop(false)} />
     </div>
   );
 }
