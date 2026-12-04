@@ -34,6 +34,10 @@ import {
 import { getEventCookieReward } from '../event/scoring.ts';
 import { getSurvivalMapMeta, isSurvivalMapId } from '../survival/sim/maps.ts';
 import type { SurvivalMapId } from '../survival/sim/types.ts';
+import {
+  evaluateAchievements,
+  sanitizeAchievementsRecord,
+} from './achievements.ts';
 
 export const MAX_COOKIES = 1_000_000;
 export const MAX_BLOCK_BLAST_SCORE = 10_000_000;
@@ -67,6 +71,8 @@ export interface PlayerProfile {
   survivalBestScore: number;
   survivalBestTimeSec: number;
   survivalWins: number;
+  achievements: Record<string, string>;
+  achievementPoints: number;
   settledMatchIds: string[];
   selectedAnimal: AnimalId;
   unlockedAccessories: string[];
@@ -144,6 +150,8 @@ export const DEFAULT_PROFILE: PlayerProfile = {
   survivalBestScore: 0,
   survivalBestTimeSec: 0,
   survivalWins: 0,
+  achievements: {},
+  achievementPoints: 0,
   settledMatchIds: [],
   selectedAnimal: 'dog',
   unlockedAccessories: [...DEFAULT_UNLOCKED_ACCESSORIES],
@@ -386,30 +394,67 @@ export function sanitizeProfileData(
     1,
     clampNonNegInt(safeRaw.blockBlastBestStage, MAX_BLOCK_BLAST_STAGE, 1),
   );
-  const frameSet = new Set<AvatarFrameId>([
+  const cookies = clampNonNegInt(
+    safeRaw.cookies,
+    MAX_COOKIES,
+    DEFAULT_PROFILE.cookies,
+  );
+  const blockBlastBestScore = clampNonNegInt(
+    safeRaw.blockBlastBestScore,
+    MAX_BLOCK_BLAST_SCORE,
+    0,
+  );
+  const survivalBestScore = clampNonNegInt(
+    safeRaw.survivalBestScore,
+    MAX_BLOCK_BLAST_SCORE,
+    0,
+  );
+  const survivalBestTimeSec = clampNonNegInt(
+    safeRaw.survivalBestTimeSec,
+    MAX_GLASS_TIME_SEC,
+    0,
+  );
+  const survivalWins = clampNonNegInt(safeRaw.survivalWins, MAX_GAMES, 0);
+  const unlockedAccessories = Array.from(unlockedSet);
+
+  const initialFrameSet = new Set<AvatarFrameId>([
     ...sanitizeAvatarFrameList(safeRaw.unlockedAvatarFrames),
     ...getUnlockedAvatarFramesForStage(blockBlastBestStage),
   ]);
-  const unlockedAvatarFrames = Array.from(frameSet);
+
+  const evalRes = evaluateAchievements(
+    {
+      cookies,
+      gamesPlayed,
+      gamesWon,
+      blockBlastBestScore,
+      blockBlastBestStage,
+      survivalBestScore,
+      survivalBestTimeSec,
+      survivalWins,
+      coopLevelRecords,
+      unlockedAccessories,
+      unlockedAvatarFrames: Array.from(initialFrameSet),
+    },
+    sanitizeAchievementsRecord(safeRaw.achievements),
+  );
+
+  for (const frameId of evalRes.rewardFrameIds) {
+    initialFrameSet.add(frameId);
+  }
+
+  const unlockedAvatarFrames = Array.from(initialFrameSet);
   const equippedAvatarFrame =
     isAvatarFrameId(safeRaw.equippedAvatarFrame) &&
-    frameSet.has(safeRaw.equippedAvatarFrame)
+    initialFrameSet.has(safeRaw.equippedAvatarFrame)
       ? safeRaw.equippedAvatarFrame
       : null;
 
   return {
-    cookies: clampNonNegInt(
-      safeRaw.cookies,
-      MAX_COOKIES,
-      DEFAULT_PROFILE.cookies,
-    ),
+    cookies,
     gamesPlayed,
     gamesWon,
-    blockBlastBestScore: clampNonNegInt(
-      safeRaw.blockBlastBestScore,
-      MAX_BLOCK_BLAST_SCORE,
-      0,
-    ),
+    blockBlastBestScore,
     blockBlastBestStage,
     unlockedAvatarFrames,
     equippedAvatarFrame,
@@ -417,23 +462,121 @@ export function sanitizeProfileData(
     glassBestStars,
     coopRecords,
     coopLevelRecords,
-    survivalBestScore: clampNonNegInt(
-      safeRaw.survivalBestScore,
-      MAX_BLOCK_BLAST_SCORE,
-      0,
-    ),
-    survivalBestTimeSec: clampNonNegInt(
-      safeRaw.survivalBestTimeSec,
-      MAX_GLASS_TIME_SEC,
-      0,
-    ),
-    survivalWins: clampNonNegInt(safeRaw.survivalWins, MAX_GAMES, 0),
+    survivalBestScore,
+    survivalBestTimeSec,
+    survivalWins,
+    achievements: evalRes.achievements,
+    achievementPoints: evalRes.achievementPoints,
     settledMatchIds: sanitizeSettledMatchIds(safeRaw.settledMatchIds),
     selectedAnimal,
-    unlockedAccessories: Array.from(unlockedSet),
+    unlockedAccessories,
     equippedAccessory,
     settings: sanitizeSettings(safeRaw.settings),
   };
+}
+
+/**
+ * Merges a guest local profile into a newly created cloud profile so guest
+ * progress (cookies, best records, unlocked frames/accessories, achievements)
+ * is preserved cleanly upon sign-up.
+ */
+export function mergeGuestProfileIntoCloud(
+  guest: PlayerProfile,
+  cloud: PlayerProfile,
+): PlayerProfile {
+  const mergedCoopRecords: Partial<Record<CoopMapId, CoopMapRecord>> = {
+    ...cloud.coopRecords,
+  };
+  for (const mapId of COOP_MAP_IDS) {
+    const gRec = guest.coopRecords[mapId];
+    const cRec = mergedCoopRecords[mapId];
+    if (!gRec) continue;
+    if (!cRec) {
+      mergedCoopRecords[mapId] = { ...gRec };
+    } else {
+      mergedCoopRecords[mapId] = {
+        bestStars: Math.max(cRec.bestStars, gRec.bestStars),
+        bestTimeSec: Math.min(cRec.bestTimeSec, gRec.bestTimeSec),
+      };
+    }
+  }
+
+  const mergedCoopLevelRecords: Record<string, CoopMapRecord> = {
+    ...cloud.coopLevelRecords,
+  };
+  for (const stageKey of ALL_PLAYABLE_STAGE_KEYS) {
+    const gRec = guest.coopLevelRecords[stageKey];
+    const cRec = mergedCoopLevelRecords[stageKey];
+    if (!gRec) continue;
+    if (!cRec) {
+      mergedCoopLevelRecords[stageKey] = { ...gRec };
+    } else {
+      mergedCoopLevelRecords[stageKey] = {
+        bestStars: Math.max(cRec.bestStars, gRec.bestStars),
+        bestTimeSec: Math.min(cRec.bestTimeSec, gRec.bestTimeSec),
+      };
+    }
+  }
+
+  const mergedAchievements: Record<string, string> = {
+    ...guest.achievements,
+    ...cloud.achievements,
+  };
+
+  const mergedEquippedAccessory: Partial<Record<AnimalId, string[]>> = {
+    ...guest.equippedAccessory,
+    ...cloud.equippedAccessory,
+  };
+
+  const glassBestTimeSec =
+    guest.glassBestTimeSec !== null && cloud.glassBestTimeSec !== null
+      ? Math.min(guest.glassBestTimeSec, cloud.glassBestTimeSec)
+      : (cloud.glassBestTimeSec ?? guest.glassBestTimeSec);
+
+  return sanitizeProfileData({
+    cookies: Math.max(guest.cookies, cloud.cookies),
+    gamesPlayed: Math.max(guest.gamesPlayed, cloud.gamesPlayed),
+    gamesWon: Math.max(guest.gamesWon, cloud.gamesWon),
+    blockBlastBestScore: Math.max(
+      guest.blockBlastBestScore,
+      cloud.blockBlastBestScore,
+    ),
+    blockBlastBestStage: Math.max(
+      guest.blockBlastBestStage,
+      cloud.blockBlastBestStage,
+    ),
+    unlockedAvatarFrames: [
+      ...cloud.unlockedAvatarFrames,
+      ...guest.unlockedAvatarFrames,
+    ],
+    equippedAvatarFrame:
+      cloud.equippedAvatarFrame ?? guest.equippedAvatarFrame,
+    glassBestTimeSec,
+    glassBestStars: Math.max(guest.glassBestStars, cloud.glassBestStars),
+    coopRecords: mergedCoopRecords,
+    coopLevelRecords: mergedCoopLevelRecords,
+    survivalBestScore: Math.max(
+      guest.survivalBestScore,
+      cloud.survivalBestScore,
+    ),
+    survivalBestTimeSec: Math.max(
+      guest.survivalBestTimeSec,
+      cloud.survivalBestTimeSec,
+    ),
+    survivalWins: Math.max(guest.survivalWins, cloud.survivalWins),
+    achievements: mergedAchievements,
+    settledMatchIds: [
+      ...cloud.settledMatchIds,
+      ...guest.settledMatchIds,
+    ],
+    selectedAnimal: guest.selectedAnimal ?? cloud.selectedAnimal,
+    unlockedAccessories: [
+      ...cloud.unlockedAccessories,
+      ...guest.unlockedAccessories,
+    ],
+    equippedAccessory: mergedEquippedAccessory,
+    settings: { ...cloud.settings, ...guest.settings },
+  });
 }
 
 export function applyBlockBlastStageProgress(

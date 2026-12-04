@@ -38,8 +38,9 @@ export function getSupabaseClient(): SupabaseClient | null {
 
   cachedClient = createClient(url, anonKey, {
     auth: {
-      persistSession: false,
-      autoRefreshToken: false,
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
     },
     realtime: {
       params: {

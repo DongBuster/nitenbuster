@@ -556,6 +556,120 @@ function renderAvatarFrameOverlay(frameId: AvatarFrameId, uid: string) {
           <polygon points="40,79 43,74 40,69 37,74" fill="#FEF08A" />
         </svg>
       );
+    case 'frame_survivor_veteran':
+      return (
+        <svg
+          viewBox="0 0 80 80"
+          className="pointer-events-none absolute -inset-[16%] h-[132%] w-[132%] overflow-visible"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <defs>
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#E879F9" />
+              <stop offset="50%" stopColor="#38BDF8" />
+              <stop offset="100%" stopColor="#A855F7" />
+            </linearGradient>
+          </defs>
+          <circle cx="40" cy="40" r="33.5" fill="none" stroke={`url(#${gradId})`} strokeWidth="4.4" />
+          <path d="M16 16 L8 4 L25 11 Z" fill="#E879F9" stroke="#F0ABFC" strokeWidth="1" />
+          <path d="M64 16 L72 4 L55 11 Z" fill="#38BDF8" stroke="#BAE6FD" strokeWidth="1" />
+          <polygon points="40,2 44,9 40,15 36,9" fill="#38BDF8" stroke="#FFFFFF" strokeWidth="0.9" />
+          <circle cx="11" cy="56" r="2.3" fill="#E879F9" />
+          <circle cx="69" cy="56" r="2.3" fill="#38BDF8" />
+        </svg>
+      );
+    case 'frame_coop_harmony':
+      return (
+        <svg
+          viewBox="0 0 80 80"
+          className="pointer-events-none absolute -inset-[15%] h-[130%] w-[130%] overflow-visible"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <defs>
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#22D3EE" />
+              <stop offset="50%" stopColor="#A5F3FC" />
+              <stop offset="100%" stopColor="#FDE047" />
+            </linearGradient>
+          </defs>
+          <circle cx="40" cy="40" r="33.5" fill="none" stroke={`url(#${gradId})`} strokeWidth="4.2" />
+          <circle cx="40" cy="40" r="37" fill="none" stroke="#67E8F9" strokeWidth="1.1" strokeDasharray="6 4" opacity="0.85" />
+          <polygon points="28,4 31,10 28,14 25,10" fill="#22D3EE" stroke="#ECFEFF" strokeWidth="0.9" />
+          <polygon points="52,4 55,10 52,14 49,10" fill="#FDE047" stroke="#FEF9C3" strokeWidth="0.9" />
+          <circle cx="40" cy="75" r="2.8" fill="#67E8F9" stroke="#FFFFFF" strokeWidth="0.9" />
+        </svg>
+      );
+    case 'frame_champion_10':
+      return (
+        <svg
+          viewBox="0 0 80 80"
+          className="pointer-events-none absolute -inset-[16%] h-[132%] w-[132%] overflow-visible"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <defs>
+            <linearGradient id={gradId} x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#D97706" />
+              <stop offset="50%" stopColor="#FACC15" />
+              <stop offset="100%" stopColor="#FEF08A" />
+            </linearGradient>
+          </defs>
+          <circle cx="40" cy="40" r="33.5" fill="none" stroke={`url(#${gradId})`} strokeWidth="4.6" />
+          <path d="M12 50 C5 42 5 30 12 22 C11 31 12 41 17 48 Z" fill="#FACC15" stroke="#FEF08A" strokeWidth="0.9" />
+          <path d="M68 50 C75 42 75 30 68 22 C69 31 68 41 63 48 Z" fill="#FACC15" stroke="#FEF08A" strokeWidth="0.9" />
+          <polygon points="40,1 43,7 49.5,7.5 44.5,11.5 46,18 40,14.5 34,18 35.5,11.5 30.5,7.5 37,7" fill="#FEF08A" stroke="#B45309" strokeWidth="1" />
+        </svg>
+      );
+    case 'frame_cookie_tycoon':
+      return (
+        <svg
+          viewBox="0 0 80 80"
+          className="pointer-events-none absolute -inset-[16%] h-[132%] w-[132%] overflow-visible"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <defs>
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FDE047" />
+              <stop offset="50%" stopColor="#F59E0B" />
+              <stop offset="100%" stopColor="#FB7185" />
+            </linearGradient>
+          </defs>
+          <circle cx="40" cy="40" r="33.5" fill="none" stroke={`url(#${gradId})`} strokeWidth="4.8" />
+          <circle cx="40" cy="40" r="37.2" fill="none" stroke="#FDE68A" strokeWidth="1.2" strokeDasharray="3 3" opacity="0.85" />
+          <polygon points="40,1 45,8 40,15 35,8" fill="#FB7185" stroke="#FFF1F2" strokeWidth="1.1" />
+          <circle cx="11" cy="40" r="3" fill="#FBBF24" stroke="#78350F" strokeWidth="1" />
+          <circle cx="69" cy="40" r="3" fill="#FBBF24" stroke="#78350F" strokeWidth="1" />
+          <circle cx="40" cy="75" r="2.8" fill="#FB7185" stroke="#FFE4E6" strokeWidth="0.9" />
+        </svg>
+      );
+    case 'frame_paws_legend':
+      return (
+        <svg
+          viewBox="0 0 80 80"
+          className="pointer-events-none absolute -inset-[18%] h-[136%] w-[136%] overflow-visible"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <defs>
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FEF08A" />
+              <stop offset="35%" stopColor="#F472B6" />
+              <stop offset="70%" stopColor="#818CF8" />
+              <stop offset="100%" stopColor="#34D399" />
+            </linearGradient>
+          </defs>
+          <circle cx="40" cy="40" r="33.5" fill="none" stroke={`url(#${gradId})`} strokeWidth="5.2" />
+          <circle cx="40" cy="40" r="38.2" fill="none" stroke="#FEF08A" strokeWidth="1.4" strokeDasharray="6 3" opacity="0.92" />
+          <path d="M25 12 L31 1 L40 8 L49 1 L55 12 Z" fill="#FEF08A" stroke="#A855F7" strokeWidth="1.1" strokeLinejoin="round" />
+          <circle cx="40" cy="7.5" r="2.2" fill="#F472B6" />
+          <polygon points="3,40 9,36.5 13,40 9,43.5" fill="#F472B6" />
+          <polygon points="77,40 71,36.5 67,40 71,43.5" fill="#38BDF8" />
+          <polygon points="40,79 44,73.5 40,68.5 36,73.5" fill="#FEF08A" />
+        </svg>
+      );
   }
 }
 

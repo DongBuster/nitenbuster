@@ -10,8 +10,16 @@ import { normalizeRoomCode } from './online/sanitize';
 import { useOnlineRoom } from './online/useOnlineRoom';
 import { MobileBlockScreen } from './components/MobileBlockScreen';
 import { useDeviceFormFactor } from './utils/useDeviceFormFactor';
+import { AccountModal } from './account/AccountModal';
+import { LeaderboardModal } from './account/LeaderboardModal';
+import { AchievementUnlockToast } from './account/AchievementUnlockToast';
+import type { AccountModalInitialTab } from './account/AccountPillButton';
+import { useAccountStore } from './account/accountStore';
 
 const LazyBrawlScreen = lazy(() => import('./screens/BrawlScreen'));
+const LazyBrawlClassicScreen = lazy(
+  () => import('./screens/BrawlClassicScreen'),
+);
 const LazyBlockBlastScreen = lazy(() => import('./screens/BlockBlastScreen'));
 const LazyBlockBlastRoomContainer = lazy(
   () => import('./blockblast/ui/BlockBlastRoomContainer'),
@@ -27,6 +35,7 @@ type AppScreen =
   | 'online'
   | 'studio3d'
   | 'brawl'
+  | 'brawlClassic'
   | 'blockblast'
   | 'blockblastRoom'
   | 'glassCarry'
@@ -154,6 +163,11 @@ function readInitialRoomCodeParam(paramName: string): string {
 
 export function App() {
   const formFactor = useDeviceFormFactor();
+  // Bootstrap Supabase Auth session & auto cloud profile sync on app boot
+  useAccountStore();
+  const [accountModalTab, setAccountModalTab] =
+    useState<AccountModalInitialTab | null>(null);
+  const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
   const [initialBbRoomCode] = useState<string>(() =>
     readInitialRoomCodeParam('bbRoom'),
   );
@@ -171,6 +185,9 @@ export function App() {
   const [initialBrawlRoomCode] = useState<string>(() =>
     readInitialRoomCodeParam('brawlRoom'),
   );
+  const [initialBrawlClassicRoomCode] = useState<string>(() =>
+    readInitialRoomCodeParam('brawlClassicRoom'),
+  );
   const [initialSurvivalRoomCode, setInitialSurvivalRoomCode] = useState<string>(
     () => readInitialRoomCodeParam('survivalRoom'),
   );
@@ -178,6 +195,7 @@ export function App() {
     if (initialEventRoomCode) return 'event';
     if (initialCardsRoomCode) return 'online';
     if (initialBrawlRoomCode) return 'brawl';
+    if (initialBrawlClassicRoomCode) return 'brawlClassic';
     if (initialBbRoomCode) return 'blockblastRoom';
     if (initialGlassRoomCode) return 'glassCarry';
     if (initialSurvivalRoomCode) return 'survival';
@@ -191,6 +209,7 @@ export function App() {
         !initialEventRoomCode &&
         !initialCardsRoomCode &&
         !initialBrawlRoomCode &&
+        !initialBrawlClassicRoomCode &&
         !initialSurvivalRoomCode) ||
       typeof window === 'undefined'
     ) {
@@ -205,6 +224,7 @@ export function App() {
       'eventRoom',
       'cardsRoom',
       'brawlRoom',
+      'brawlClassicRoom',
       'survivalRoom',
     ]) {
       if (params.has(key)) {
@@ -219,6 +239,7 @@ export function App() {
     }
   }, [
     initialBbRoomCode,
+    initialBrawlClassicRoomCode,
     initialBrawlRoomCode,
     initialCardsRoomCode,
     initialEventRoomCode,
@@ -263,11 +284,14 @@ export function App() {
         <ModeSelectScreen
           onSelectPawsCards={() => setScreen('menu')}
           onSelectBrawlArena={() => setScreen('brawl')}
+          onSelectBrawlClassic={() => setScreen('brawlClassic')}
           onSelectBlockBlast={() => setScreen('blockblast')}
           onSelectGlassCarry={() => setScreen('glassCarry')}
           onSelectSurvival={() => setScreen('survival')}
           onSelectEventCup={() => setScreen('event')}
           onOpenStudio3D={() => setScreen('studio3d')}
+          onOpenAccount={(tab = 'account') => setAccountModalTab(tab)}
+          onOpenLeaderboard={() => setLeaderboardOpen(true)}
         />
       )}
 
@@ -277,6 +301,8 @@ export function App() {
           onOpenOnline={() => setScreen('online')}
           onOpenStudio3D={() => setScreen('studio3d')}
           onBackToModeSelect={() => setScreen('modeSelect')}
+          onOpenAccount={(tab = 'account') => setAccountModalTab(tab)}
+          onOpenLeaderboard={() => setLeaderboardOpen(true)}
         />
       )}
       {screen === 'game' && (
@@ -292,6 +318,31 @@ export function App() {
 
       {screen === 'brawl' && (
         <ModeErrorBoundary
+          title="Không thể mở Brawl Arena: Weapon Royale"
+          fallbackMessage="Không thể khởi tạo đấu trường Brawl Weapon Royale."
+          bgClass="bg-[#0F1B2D]"
+          onBack={() => setScreen('modeSelect')}
+        >
+          <Suspense
+            fallback={
+              <ModeLoadingFallback
+                label="Đang tải đấu trường Weapon Royale..."
+                bgClass="bg-[#14243A]"
+                spinnerClass="border-sky-400"
+                textClass="text-sky-200"
+              />
+            }
+          >
+            <LazyBrawlScreen
+              initialRoomCode={initialBrawlRoomCode}
+              onBackToModeSelect={() => setScreen('modeSelect')}
+            />
+          </Suspense>
+        </ModeErrorBoundary>
+      )}
+
+      {screen === 'brawlClassic' && (
+        <ModeErrorBoundary
           title="Không thể mở Brawl Arena 3D"
           fallbackMessage="Không thể khởi tạo engine vật lý 3D."
           bgClass="bg-[#0F1B2D]"
@@ -302,13 +353,13 @@ export function App() {
               <ModeLoadingFallback
                 label="Đang tải đấu trường Brawl Arena 3D..."
                 bgClass="bg-[#14243A]"
-                spinnerClass="border-sky-400"
-                textClass="text-sky-200"
+                spinnerClass="border-indigo-400"
+                textClass="text-indigo-200"
               />
             }
           >
-            <LazyBrawlScreen
-              initialRoomCode={initialBrawlRoomCode}
+            <LazyBrawlClassicScreen
+              initialRoomCode={initialBrawlClassicRoomCode}
               onBackToModeSelect={() => setScreen('modeSelect')}
             />
           </Suspense>
@@ -443,6 +494,19 @@ export function App() {
           </Suspense>
         </ModeErrorBoundary>
       )}
+      <AccountModal
+        open={accountModalTab !== null}
+        initialTab={accountModalTab ?? 'account'}
+        onClose={() => setAccountModalTab(null)}
+      />
+
+      <LeaderboardModal
+        open={leaderboardOpen}
+        onClose={() => setLeaderboardOpen(false)}
+        onOpenLogin={() => setAccountModalTab('account')}
+      />
+
+      <AchievementUnlockToast />
     </div>
   );
 }

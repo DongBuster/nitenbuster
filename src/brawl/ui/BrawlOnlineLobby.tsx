@@ -107,7 +107,7 @@ export function BrawlOnlineLobby({
     const text =
       mode === 'code'
         ? room.roomCode
-        : `${window.location.origin}${window.location.pathname}?brawlRoom=${room.roomCode}`;
+        : `${window.location.origin}${window.location.pathname}?brawlClassicRoom=${room.roomCode}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedMode(mode);

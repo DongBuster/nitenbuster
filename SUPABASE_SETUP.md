@@ -1,8 +1,12 @@
-# Hướng Dẫn Bật Chơi Online 3D (Supabase Free Realtime)
+# Hướng Dẫn Bật Chơi Online, Tài Khoản & Bảng Xếp Hạng (Supabase Free)
 
-Chế độ **Chơi Online (Mã Phòng)** của **PAWS 3D** sử dụng **Supabase Realtime Broadcast & Presence** (miễn phí 100%, **không cần tạo bảng SQL**, **không cần cấu hình Auth**).
+**PAWS Arcade 3D** sử dụng **Supabase** (gói miễn phí) cho 2 tính năng:
+1. **Phòng chơi Online (Realtime Broadcast & Presence)** — chỉ cần tạo Project và điền `.env.local`.
+2. **Tài khoản người chơi, Lưu Khung/Thành tích Cloud & Bảng Xếp Hạng toàn server** — cần chạy thêm 1 file SQL migration và tắt xác thực Email.
 
-## Chỉ cần 3 bước (mất ~2 phút):
+---
+
+## Phần 1: Cấu hình cơ bản (2 phút)
 
 ### Bước 1: Tạo Project Supabase miễn phí
 1. Truy cập [https://supabase.com](https://supabase.com) và đăng nhập.
@@ -15,7 +19,7 @@ Chế độ **Chơi Online (Mã Phòng)** của **PAWS 3D** sử dụng **Supaba
    - **Anon / Publishable Key** (`eyJ...` hoặc `sb_publishable_...`)
 
 ### Bước 3: Tạo file `.env.local` và khởi động lại
-1. Tạo file `d:\Codes\LandingPageFunny\paws-game\.env.local` (copy từ `.env.example`):
+1. Tạo file `.env.local` ở thư mục gốc dự án (copy từ `.env.example`):
    ```env
    VITE_SUPABASE_URL=https://xxxxx.supabase.co
    VITE_SUPABASE_ANON_KEY=your-anon-key-here
@@ -24,4 +28,19 @@ Chế độ **Chơi Online (Mã Phòng)** của **PAWS 3D** sử dụng **Supaba
    ```bash
    npm run dev
    ```
-3. Mở **🌐 Chơi Online (Mã Phòng)** trên 2 tab trình duyệt (hoặc gửi mã phòng 5 ký tự cho bạn bè) và chiến thôi!
+
+---
+
+## Phần 2: Bật Tài khoản (Username + Mật khẩu) & Bảng Xếp Hạng toàn bộ User
+
+### Bước 4: Tắt xác nhận Email (để đăng ký nhanh bằng Username)
+1. Vào **Authentication → Providers → Email**.
+2. Bật **Enable Email provider** và **TẮT (Uncheck) "Confirm email"**, sau đó nhấn **Save**.
+
+### Bước 5: Chạy SQL Migration tạo bảng & hàm Bảng Xếp Hạng
+1. Trong Supabase Dashboard, mở **SQL Editor → New Query**.
+2. Copy toàn bộ nội dung file `supabase/migrations/001_user_accounts_and_leaderboard.sql` dán vào và nhấn **Run**.
+3. Sau khi chạy thành công, người chơi có thể:
+   - Đăng ký / Đăng nhập bằng **Username + Mật khẩu** ngay ở Header trang chủ.
+   - Tự động gộp & đồng bộ Cookies, phụ kiện, 9 Khung Avatar và 17 Thành tích lên Cloud.
+   - Xem **Bảng Xếp Hạng toàn bộ User** theo 6 danh mục (Điểm Thành Tích, Cookies, Block Blast, Survival 2D, Duo Co-op ★, Số Trận Thắng).

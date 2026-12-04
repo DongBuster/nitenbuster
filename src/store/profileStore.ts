@@ -16,9 +16,11 @@ import type {
 } from '../coop/maps/registry.ts';
 import type { SurvivalMapId } from '../survival/sim/types.ts';
 import { unwrapSignedProfile, wrapSignedProfile } from './profileIntegrity.ts';
+import type { AchievementId } from './achievements.ts';
 import {
   DEFAULT_PROFILE,
   applyBlockBlastStageProgress,
+  mergeGuestProfileIntoCloud,
   sanitizeProfileData,
   settleBlockBlastMatch,
   settleCoopMatch,
@@ -37,6 +39,7 @@ import {
 export {
   SHOP_ITEMS,
   applyBlockBlastStageProgress,
+  mergeGuestProfileIntoCloud,
   settleBlockBlastMatch,
   settleCoopMatch,
   settleEventMatch,
@@ -53,19 +56,51 @@ export {
   type SurvivalSettlementResult,
 };
 
+export interface ProfileUnlockEvent {
+  id: string;
+  kind: 'achievement' | 'frame';
+  achievementId?: AchievementId;
+  frameId?: AvatarFrameId;
+}
+
 const STORAGE_KEY = 'paws_3d_profile_v1';
+const GUEST_BACKUP_KEY = 'paws_3d_guest_backup_v1';
 const MAX_AUTHORIZED_BOMB_ENTRIES = 50;
 
 let integrityTampered = false;
 const authorizedBombsByMatchId = new Map<string, number>();
+let unlockQueue: ProfileUnlockEvent[] = [];
+let unlockSeq = 0;
 
-function writeSignedProfile(profile: PlayerProfile): void {
+function writeSignedProfileToKey(key: string, profile: PlayerProfile): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, wrapSignedProfile(profile));
+    window.localStorage.setItem(key, wrapSignedProfile(profile));
   } catch {
     // Ignore quota / storage errors
   }
+}
+
+function writeSignedProfile(profile: PlayerProfile): void {
+  writeSignedProfileToKey(STORAGE_KEY, profile);
+}
+
+function readSignedProfileFromKey(key: string): PlayerProfile | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+  const unwrapped = unwrapSignedProfile(raw);
+  if (
+    (unwrapped.status === 'valid_v2' || unwrapped.status === 'legacy_v1') &&
+    unwrapped.data
+  ) {
+    return sanitizeProfileData(unwrapped.data);
+  }
+  return null;
 }
 
 function loadProfile(): PlayerProfile {
@@ -100,15 +135,51 @@ function loadProfile(): PlayerProfile {
 
 let currentProfile: PlayerProfile = loadProfile();
 const listeners = new Set<() => void>();
+const mutationListeners = new Set<(profile: PlayerProfile) => void>();
 
 function notifyListeners(): void {
   listeners.forEach((fn) => fn());
 }
 
-function persistAndNotify(next: PlayerProfile): void {
+function enqueueUnlocks(prev: PlayerProfile, next: PlayerProfile): void {
+  const newEvents: ProfileUnlockEvent[] = [];
+  for (const achId of Object.keys(next.achievements)) {
+    if (!prev.achievements[achId]) {
+      unlockSeq += 1;
+      newEvents.push({
+        id: `ach_${unlockSeq}_${achId}`,
+        kind: 'achievement',
+        achievementId: achId as AchievementId,
+      });
+    }
+  }
+  const prevFrames = new Set(prev.unlockedAvatarFrames);
+  for (const frameId of next.unlockedAvatarFrames) {
+    if (!prevFrames.has(frameId)) {
+      unlockSeq += 1;
+      newEvents.push({
+        id: `frame_${unlockSeq}_${frameId}`,
+        kind: 'frame',
+        frameId,
+      });
+    }
+  }
+  if (newEvents.length > 0) {
+    unlockQueue = [...unlockQueue, ...newEvents].slice(-12);
+  }
+}
+
+function persistAndNotify(
+  next: PlayerProfile,
+  options?: { silentSync?: boolean; suppressUnlocks?: boolean },
+): void {
+  const prev = currentProfile;
   const sanitized = sanitizeProfileData(
     next as unknown as Record<string, unknown>,
   );
+  if (!options?.suppressUnlocks) {
+    enqueueUnlocks(prev, sanitized);
+  }
   currentProfile = sanitized;
   setAudioPreferences({
     sfxEnabled: sanitized.settings.sfxEnabled,
@@ -116,12 +187,70 @@ function persistAndNotify(next: PlayerProfile): void {
   });
   writeSignedProfile(sanitized);
   notifyListeners();
+  if (!options?.silentSync) {
+    mutationListeners.forEach((fn) => fn(sanitized));
+  }
+}
+
+export function getProfileSnapshot(): PlayerProfile {
+  return currentProfile;
+}
+
+export function subscribeProfileMutations(
+  fn: (profile: PlayerProfile) => void,
+): () => void {
+  mutationListeners.add(fn);
+  return () => {
+    mutationListeners.delete(fn);
+  };
+}
+
+export function backupGuestProfileIfNeeded(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    if (!window.localStorage.getItem(GUEST_BACKUP_KEY)) {
+      writeSignedProfileToKey(GUEST_BACKUP_KEY, currentProfile);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function hydrateCloudProfile(cloudProfile: PlayerProfile): void {
+  backupGuestProfileIfNeeded();
+  persistAndNotify(cloudProfile, { silentSync: true, suppressUnlocks: true });
+}
+
+export function restoreGuestProfileAfterLogout(): void {
+  const backup = readSignedProfileFromKey(GUEST_BACKUP_KEY);
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.removeItem(GUEST_BACKUP_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  persistAndNotify(backup ?? DEFAULT_PROFILE, {
+    silentSync: true,
+    suppressUnlocks: true,
+  });
+}
+
+export function shiftProfileUnlockEvent(): ProfileUnlockEvent | null {
+  if (unlockQueue.length === 0) return null;
+  const [first, ...rest] = unlockQueue;
+  unlockQueue = rest;
+  notifyListeners();
+  return first;
 }
 
 export function useProfileStore() {
   const [profile, setProfile] = useState<PlayerProfile>(() => currentProfile);
   const [integrityWarning, setIntegrityWarning] = useState<boolean>(
     () => integrityTampered,
+  );
+  const [pendingUnlock, setPendingUnlock] = useState<ProfileUnlockEvent | null>(
+    () => unlockQueue[0] ?? null,
   );
 
   useEffect(() => {
@@ -132,12 +261,17 @@ export function useProfileStore() {
     const onUpdate = () => {
       setProfile(currentProfile);
       setIntegrityWarning(integrityTampered);
+      setPendingUnlock(unlockQueue[0] ?? null);
     };
     listeners.add(onUpdate);
     onUpdate();
     return () => {
       listeners.delete(onUpdate);
     };
+  }, []);
+
+  const dismissPendingUnlock = useCallback(() => {
+    shiftProfileUnlockEvent();
   }, []);
 
   const dismissIntegrityWarning = useCallback(() => {
@@ -408,6 +542,8 @@ export function useProfileStore() {
     profile,
     integrityWarning,
     dismissIntegrityWarning,
+    pendingUnlock,
+    dismissPendingUnlock,
     selectAnimal,
     updateSettings,
     recordMatchResult,

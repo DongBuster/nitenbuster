@@ -12,24 +12,28 @@ import {
   Users,
 } from 'lucide-react';
 import { playSfx } from '../audio/soundEngine';
-import { AnimalAvatar } from '../components/AnimalAvatar';
+import {
+  AccountPillButton,
+  type AccountModalInitialTab,
+} from '../account/AccountPillButton';
 import {
   MAX_COOP_STARS,
   TOTAL_PLAYABLE_COOP_LEVELS,
   countTotalCoopLevelStars,
 } from '../coop/maps/registry';
-import { ANIMALS } from '../engine/types';
-import { formatEquippedSummary } from '../scene3d/accessoryCatalog';
 import { useProfileStore } from '../store/profileStore';
 
 export interface ModeSelectScreenProps {
   onSelectPawsCards: () => void;
   onSelectBrawlArena: () => void;
+  onSelectBrawlClassic: () => void;
   onSelectBlockBlast: () => void;
   onSelectGlassCarry: () => void;
   onSelectSurvival: () => void;
   onSelectEventCup: () => void;
   onOpenStudio3D: () => void;
+  onOpenAccount: (tab?: AccountModalInitialTab) => void;
+  onOpenLeaderboard: () => void;
 }
 
 interface ModeSpecItem {
@@ -38,7 +42,7 @@ interface ModeSpecItem {
 }
 
 interface GameModeEntry {
-  id: 'cards' | 'brawl' | 'blockblast' | 'glassCarry' | 'survival';
+  id: 'cards' | 'brawl' | 'brawlClassic' | 'blockblast' | 'glassCarry' | 'survival';
   title: string;
   genreBadge: string;
   badgeIcon: ReactNode;
@@ -64,11 +68,14 @@ interface GameModeEntry {
 export function ModeSelectScreen({
   onSelectPawsCards,
   onSelectBrawlArena,
+  onSelectBrawlClassic,
   onSelectBlockBlast,
   onSelectGlassCarry,
   onSelectSurvival,
   onSelectEventCup,
   onOpenStudio3D,
+  onOpenAccount,
+  onOpenLeaderboard,
 }: ModeSelectScreenProps) {
   const {
     cookies,
@@ -77,14 +84,7 @@ export function ModeSelectScreen({
     blockBlastBestScore,
     coopLevelRecords,
     survivalBestScore,
-    selectedAnimal,
-    equippedAccessory,
   } = useProfileStore();
-  const animalMeta =
-    ANIMALS.find((a) => a.id === selectedAnimal) ?? ANIMALS[0];
-  const equippedSummary = formatEquippedSummary(
-    equippedAccessory[selectedAnimal],
-  );
 
   const gameModes: readonly GameModeEntry[] = [
     {
@@ -136,6 +136,31 @@ export function ModeSelectScreen({
         { label: 'Phòng đấu', value: 'Bot 8–12 & Online 2–4 người + Bot' },
       ],
       onEnter: onSelectBrawlArena,
+    },
+    {
+      id: 'brawlClassic',
+      title: 'Brawl Arena 3D (Sàn Băng)',
+      genreBadge: 'Hỗn Chiến Vật Lý 3D · Đẩy Khỏi Sàn',
+      badgeIcon: <Swords className="h-3.5 w-3.5 text-indigo-300" />,
+      description:
+        'Bản Brawl 3D cổ điển trên sàn băng lục giác sụp dần! Đấm, húc đầu, lộn né, tóm đối thủ và nhặt vật phẩm đẩy văng tất cả khỏi sàn băng.',
+      bannerWebp: '/banners/brawl-arena-banner.webp',
+      bannerJpg: '/banners/brawl-arena-banner.jpg',
+      bannerAlt:
+        'Các thú bông 3D hỗn chiến đẩy nhau trên sàn băng lục giác sụp dần dưới ánh đèn Cabin',
+      ctaLabel: 'Vào Đấu Trường Brawl 3D',
+      cardClass:
+        'border-indigo-500/35 bg-[#131833] hover:border-indigo-400 hover:shadow-[0_22px_46px_rgba(129,140,248,0.22)] has-[button:focus-visible]:outline-indigo-300',
+      badgeClass: 'border-indigo-400/35 bg-indigo-400/15 text-indigo-200',
+      specClass: 'border-indigo-900/50 bg-black/25',
+      ctaClass: 'btn-tactile-sky',
+      ctaTextClass: 'text-white',
+      specs: [
+        { label: 'Lối chơi', value: 'Vật lý 3D · Sàn băng sụp dần' },
+        { label: 'Kỹ năng', value: 'Đấm · Húc · Tóm · Vật phẩm 3D' },
+        { label: 'Phòng đấu', value: '3–7 Bot & Online 2–8 người' },
+      ],
+      onEnter: onSelectBrawlClassic,
     },
     {
       id: 'blockblast',
@@ -250,19 +275,11 @@ export function ModeSelectScreen({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
-              {/* Active Character + Equipped Summary */}
-              <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-900/50 bg-black/35 px-3 py-1.5 text-xs font-extrabold text-amber-100 shadow-inner">
-                <AnimalAvatar animal={animalMeta.id} size="sm" />
-                <span>{animalMeta.name}</span>
-                {equippedSummary && (
-                  <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-200">
-                    {equippedSummary.primaryName}
-                    {equippedSummary.extraCount > 0
-                      ? ` +${equippedSummary.extraCount}`
-                      : ''}
-                  </span>
-                )}
-              </div>
+              {/* Account, Frames & Global Leaderboard Controls */}
+              <AccountPillButton
+                onOpenAccount={onOpenAccount}
+                onOpenLeaderboard={onOpenLeaderboard}
+              />
 
               {/* Cookies Stat */}
               <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-black/35 px-3.5 py-2 text-sm font-black text-amber-200 shadow-inner">
@@ -415,7 +432,7 @@ export function ModeSelectScreen({
 
         {/* Footer note */}
         <footer className="mt-auto pt-2 text-center text-xs text-amber-200/55">
-          Dùng chung bộ 8 nhân vật, 15 phụ kiện phối đồ và ví Cookies giữa cả năm chế độ.
+          Dùng chung bộ 8 nhân vật, 15 phụ kiện phối đồ và ví Cookies giữa cả sáu chế độ.
         </footer>
       </div>
     </div>

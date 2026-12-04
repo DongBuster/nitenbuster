@@ -1965,7 +1965,7 @@ export default function BlockBlastScreen({
                       {getAvatarFrameMeta(equippedAvatarFrame)?.name ?? 'Chưa đeo khung'}
                     </div>
                     <div className="text-[10px] font-bold text-amber-200/65">
-                      Khung mốc 5·10·15·20 ({unlockedAvatarFrames.length}/4)
+                      Bộ sưu tập khung ({unlockedAvatarFrames.length}/9)
                     </div>
                   </div>
                 </div>

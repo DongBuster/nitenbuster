@@ -4,7 +4,8 @@ import { playSfx } from '../../audio/soundEngine.ts';
 import { AnimalAvatar } from '../../components/AnimalAvatar.tsx';
 import type { AnimalId } from '../../engine/types.ts';
 import {
-  AVATAR_FRAMES,
+  ALL_AVATAR_FRAMES,
+  getAvatarFrameMeta,
   type AvatarFrameId,
 } from '../engine/avatarFrames.ts';
 import { NativeModalShell } from './BlockBlastModals.tsx';
@@ -73,7 +74,7 @@ export function AvatarFramePickerModal({
         </div>
 
         <p id={descId} className="text-xs leading-relaxed text-amber-100/80">
-          Chinh phục các cột mốc <strong>Stage 5, 10, 15, 20</strong> bằng All Clear để mở khóa vĩnh viễn khung avatar. Khung đang đeo sẽ hiện trong Phòng Đấu, Bảng Xếp Hạng và Chat Online.
+          Mở khóa vĩnh viễn khung avatar bằng cách chinh phục <strong>Stage 5, 10, 15, 20</strong> trong Block Blast hoặc hoàn thành các thành tích đa game. Khung đang đeo sẽ hiện toàn hệ thống (Trang chủ, Bảng Xếp Hạng và Phòng Đấu).
         </p>
 
         {/* Current Preview + Unequip */}
@@ -85,9 +86,7 @@ export function AvatarFramePickerModal({
                 Đang trang bị
               </div>
               <div className="font-display text-base font-black text-white">
-                {equippedFrame
-                  ? AVATAR_FRAMES.find((f) => f.id === equippedFrame)?.name ?? 'Khung đặc biệt'
-                  : 'Mặc định (Không khung)'}
+                {getAvatarFrameMeta(equippedFrame)?.name ?? 'Mặc định (Không khung)'}
               </div>
             </div>
           </div>
@@ -106,9 +105,9 @@ export function AvatarFramePickerModal({
           )}
         </div>
 
-        {/* 4 Milestone Frame Cards */}
+        {/* All 9 Avatar Frame Cards */}
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {AVATAR_FRAMES.map((frame) => {
+          {ALL_AVATAR_FRAMES.map((frame) => {
             const isUnlocked = unlockedSet.has(frame.id);
             const isEquipped = equippedFrame === frame.id;
 
@@ -138,7 +137,7 @@ export function AvatarFramePickerModal({
                     className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black ${frame.badgeClass}`}
                   >
                     <Sparkles aria-hidden="true" className="h-2.5 w-2.5" />
-                    <span>Stage {frame.requiredStage} · {frame.rarityLabel}</span>
+                    <span>{frame.rarityLabel}</span>
                   </span>
                 </div>
 
@@ -161,8 +160,8 @@ export function AvatarFramePickerModal({
                     <span className="text-emerald-300">Đã mở khóa · Bấm để đeo</span>
                   ) : (
                     <span className="inline-flex items-center gap-1 text-amber-200/55">
-                      <Lock aria-hidden="true" className="h-3 w-3" />
-                      <span>Cần đạt Stage {frame.requiredStage}</span>
+                      <Lock aria-hidden="true" className="h-3 w-3 shrink-0" />
+                      <span>{frame.unlockLabel}</span>
                     </span>
                   )}
                 </div>

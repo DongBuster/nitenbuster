@@ -34,12 +34,18 @@ import { TutorialOverlay } from '../components/Modals/TutorialOverlay';
 import { useProfileStore } from '../store/profileStore';
 import { formatEquippedSummary } from '../scene3d/accessoryCatalog';
 import { playSfx, setAudioPreferences } from '../audio/soundEngine';
+import {
+  AccountPillButton,
+  type AccountModalInitialTab,
+} from '../account/AccountPillButton';
 
 export interface MainMenuScreenProps {
   onStartGame: () => void;
   onOpenOnline: () => void;
   onOpenStudio3D: () => void;
   onBackToModeSelect?: () => void;
+  onOpenAccount?: (tab?: AccountModalInitialTab) => void;
+  onOpenLeaderboard?: () => void;
 }
 
 const BOT_COUNTS = [3, 4, 5, 6, 7] as const;
@@ -66,12 +72,15 @@ export function MainMenuScreen({
   onOpenOnline,
   onOpenStudio3D,
   onBackToModeSelect,
+  onOpenAccount,
+  onOpenLeaderboard,
 }: MainMenuScreenProps) {
   const {
     cookies,
     gamesPlayed,
     gamesWon,
     selectedAnimal,
+    equippedAvatarFrame,
     equippedAccessory,
     settings,
     selectAnimal,
@@ -134,6 +143,13 @@ export function MainMenuScreen({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {onOpenAccount && onOpenLeaderboard && (
+              <AccountPillButton
+                compact
+                onOpenAccount={onOpenAccount}
+                onOpenLeaderboard={onOpenLeaderboard}
+              />
+            )}
             <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-[#29170f]/90 px-4 py-2 text-sm font-black text-amber-200 shadow-md">
               <Cookie className="h-4 w-4 text-amber-400" />
               <span>{cookies.toLocaleString()} Cookies</span>
@@ -192,7 +208,11 @@ export function MainMenuScreen({
               {/* Character info overlay */}
               <div className="pointer-events-none absolute left-4 top-4 flex flex-col gap-1.5">
                 <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-[#24160f]/90 px-3 py-1.5 shadow-md">
-                  <AnimalAvatar animal={selectedMeta.id} size="sm" />
+                  <AnimalAvatar
+                    animal={selectedMeta.id}
+                    size="sm"
+                    frameId={equippedAvatarFrame}
+                  />
                   <span className="text-sm font-black text-[#FFFBF4]">
                     {selectedMeta.name}
                   </span>
