@@ -87,21 +87,21 @@ export const StageAmbientBackground = memo(function StageAmbientBackground({
     .toString(16)
     .padStart(2, '0');
 
-  // Escalate ambient floating particle count progressively starting from Stage 5
+  // Escalate ambient floating particle count progressively starting from Stage 5 (capped at 14 for smooth 60fps)
   const moteCount =
     tier < 5
       ? 0
-      : Math.min(BG_MOTE_SEEDS.length, 6 + Math.floor((tier - 4) * 1.2));
+      : Math.min(14, 4 + Math.floor((tier - 4) * 0.65));
   const moteClip = getBgMoteClip(vfxStyle);
 
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden transition-opacity duration-700"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
     >
       {/* Layer 1 (Stage 1+): Dynamic stage-tinted atmospheric wash */}
       <div
-        className="absolute inset-0 transition-[background] duration-700"
+        className="absolute inset-0"
         style={{
           background: [
             `radial-gradient(circle at 18% 0%, ${accentHex}${topGlowAlpha} 0%, transparent 48%)`,
@@ -112,25 +112,25 @@ export const StageAmbientBackground = memo(function StageAmbientBackground({
         }}
       />
 
-      {/* Layer 2 (Stage 2+): Slow drifting luminous aurora orbs */}
+      {/* Layer 2 (Stage 2+): Slow drifting luminous aurora orbs (pure radial-gradient, zero blur filter stall) */}
       {tier >= 2 && (
         <>
           <div
-            className={`bb-bg-orb-drift${motionFlagClass} absolute -left-24 -top-24 rounded-full blur-3xl transition-colors duration-700`}
+            className={`bb-bg-orb-drift${motionFlagClass} absolute -left-24 -top-24 rounded-full`}
             style={{
-              width: `${280 + tier * 10}px`,
-              height: `${280 + tier * 10}px`,
-              backgroundColor: accentHex,
-              opacity: 0.08 + progress * 0.16,
+              width: `${340 + tier * 10}px`,
+              height: `${340 + tier * 10}px`,
+              background: `radial-gradient(circle, ${accentHex} 0%, transparent 70%)`,
+              opacity: 0.1 + progress * 0.16,
             }}
           />
           <div
-            className={`bb-bg-orb-drift${motionFlagClass} absolute -bottom-28 -right-24 rounded-full blur-3xl transition-colors duration-700`}
+            className={`bb-bg-orb-drift${motionFlagClass} absolute -bottom-28 -right-24 rounded-full`}
             style={{
-              width: `${300 + tier * 11}px`,
-              height: `${300 + tier * 11}px`,
-              backgroundColor: sweepColorHex,
-              opacity: 0.06 + progress * 0.14,
+              width: `${360 + tier * 11}px`,
+              height: `${360 + tier * 11}px`,
+              background: `radial-gradient(circle, ${sweepColorHex} 0%, transparent 70%)`,
+              opacity: 0.08 + progress * 0.14,
               animationDelay: reducedMotion ? undefined : '-6s',
             }}
           />
@@ -212,7 +212,6 @@ export const StageAmbientBackground = memo(function StageAmbientBackground({
             backgroundColor: color,
             clipPath: moteClip,
             borderRadius: moteClip ? undefined : '999px',
-            boxShadow: `0 0 ${6 + vipTier * 2}px ${color}`,
             animationDelay: reducedMotion ? undefined : mote.delay,
             '--bb-bg-drift-x': mote.driftX,
             '--bb-bg-dur': mote.dur,

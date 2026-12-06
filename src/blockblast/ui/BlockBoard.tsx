@@ -331,7 +331,7 @@ export const BlockBoard = memo(function BlockBoard({
                     type="button"
                     onClick={() => onBoardCellClick?.(r, c)}
                     aria-label={`Ô hàng ${r + 1} cột ${c + 1}, ${statusText}`}
-                    className={`relative aspect-square w-full min-h-0 min-w-0 rounded-[7px] border transition-[background-color,border-color,box-shadow] duration-500 focus-visible:z-30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-300 sm:rounded-[9px] ${
+                    className={`relative aspect-square w-full min-h-0 min-w-0 rounded-[7px] border focus-visible:z-30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-300 sm:rounded-[9px] ${
                       isCheckerEven
                         ? stageTheme.cellEvenClass
                         : stageTheme.cellOddClass
@@ -600,9 +600,6 @@ export const BlockBoard = memo(function BlockBoard({
                       backgroundColor: p.colorHex,
                       clipPath: elemMeta.clipPath,
                       borderRadius: elemMeta.borderRadius,
-                      boxShadow: elemMeta.clipPath
-                        ? undefined
-                        : `0 0 7px ${p.colorHex}CC`,
                       '--bb-dx': `${p.dx}px`,
                       '--bb-dy': `${p.dy}px`,
                       '--bb-rot': `${p.rot}deg`,

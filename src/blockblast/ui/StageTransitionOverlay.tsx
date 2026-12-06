@@ -102,14 +102,14 @@ export function StageTransitionOverlay({
         }}
       />
 
-      {/* Centered Stage Up + VIP Tier emblem banner */}
+      {/* Centered Stage Up + VIP Tier emblem banner (no backdrop-blur during animation to keep 60fps) */}
       <div
-        className={`bb-stage-banner-enter${motionFlagClass} absolute left-1/2 top-1/2 z-50 flex w-[84%] max-w-[320px] flex-col items-center rounded-2xl border-2 px-4 py-2.5 text-center shadow-2xl backdrop-blur-md`}
+        className={`bb-stage-banner-enter${motionFlagClass} absolute left-1/2 top-1/2 z-50 flex w-[84%] max-w-[320px] flex-col items-center rounded-2xl border-2 px-4 py-2.5 text-center shadow-2xl`}
         style={{
           transform: reducedMotion ? 'translate(-50%, -50%)' : undefined,
           borderColor: `${stageTheme.sweepColorHex}EE`,
-          background: `linear-gradient(180deg, rgba(16,10,20,0.92) 0%, rgba(10,6,14,0.96) 100%)`,
-          boxShadow: `0 16px 40px rgba(0,0,0,0.72), 0 0 28px ${stageTheme.accentHex}77`,
+          background: `linear-gradient(180deg, rgba(16,10,20,0.96) 0%, rgba(10,6,14,0.98) 100%)`,
+          boxShadow: `0 16px 36px rgba(0,0,0,0.75), 0 0 24px ${stageTheme.accentHex}77`,
         }}
       >
         <div

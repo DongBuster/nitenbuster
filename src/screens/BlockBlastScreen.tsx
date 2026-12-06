@@ -339,7 +339,9 @@ function buildBurstParticles(
   paletteColors: readonly string[],
   isAllClear: boolean,
 ): BurstParticle[] {
-  const total = Math.max(0, Math.floor(count));
+  // Cap simultaneous animated DOM particle layers so high-stage All Clear explosions stay locked at 60fps
+  const maxParticles = isAllClear ? 36 : 22;
+  const total = Math.min(maxParticles, Math.max(0, Math.floor(count)));
   if (total === 0) return [];
 
   const colors = paletteColors.length > 0 ? paletteColors : ['#FBBF24'];
@@ -2018,7 +2020,7 @@ export default function BlockBlastScreen({
               accessories={equippedList}
               emotion={emotion}
               quip={quip}
-              paused={anyDialogOpen || dragView !== null}
+              paused={anyDialogOpen || dragView !== null || stageTransition !== null}
               compact={!isDesktop || Boolean(roomMode)}
             />
 
