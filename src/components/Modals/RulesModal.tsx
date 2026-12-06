@@ -373,10 +373,10 @@ export function CookieShopModal({ isOpen, onClose }: CookieShopModalProps) {
             }
             transition={{ type: 'spring', stiffness: 340, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border-2 border-amber-900/40 bg-[#24160f] text-white shadow-2xl"
+            className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border-2 border-amber-900/40 bg-[#24160f] text-white shadow-2xl"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-amber-900/40 px-6 py-4">
+            <div className="flex shrink-0 items-center justify-between border-b border-amber-900/40 px-6 py-4">
               <div>
                 <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-300">
                   <ShoppingBag className="h-3.5 w-3.5 text-amber-400" />
@@ -406,9 +406,9 @@ export function CookieShopModal({ isOpen, onClose }: CookieShopModalProps) {
             </div>
 
             {/* Body */}
-            <div className="grid grid-cols-1 gap-5 overflow-y-auto overscroll-contain px-6 py-5 lg:grid-cols-12">
-              {/* Left: Live 3D Preview + 5-Slot Loadout + Animal Selector */}
-              <div className="flex flex-col gap-3 lg:col-span-5">
+            <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 overflow-y-auto overscroll-contain px-6 py-5 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
+              {/* Left: Live 3D Preview + 5-Slot Loadout + Animal Selector (pinned on desktop) */}
+              <div className="flex flex-col gap-3 lg:col-span-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
                 <ShopCharacterPreview
                   animal={selectedAnimal}
                   animalName={currentAnimalMeta.name}
@@ -505,13 +505,13 @@ export function CookieShopModal({ isOpen, onClose }: CookieShopModalProps) {
                 </div>
               </div>
 
-              {/* Right: Category Filter + Shop Items Grid */}
-              <div className="flex flex-col gap-3 lg:col-span-7">
+              {/* Right: Category Filter (pinned) + Scrollable Shop Items Grid */}
+              <div className="flex flex-col gap-3 lg:col-span-7 lg:min-h-0 lg:overflow-hidden">
                 {/* Category Filter Tabs */}
                 <div
                   role="tablist"
                   aria-label="Lọc theo vùng phụ kiện"
-                  className="flex flex-wrap gap-1.5"
+                  className="flex shrink-0 flex-wrap gap-1.5"
                 >
                   <button
                     type="button"
@@ -556,8 +556,9 @@ export function CookieShopModal({ isOpen, onClose }: CookieShopModalProps) {
                   })}
                 </div>
 
-                {/* Items Grid */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {/* Items Grid (scrolls independently on desktop) */}
+                <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
+                  <div className="grid grid-cols-1 gap-3 pb-1 sm:grid-cols-2">
                   {visibleItems.map((item) => {
                     const isUnlocked =
                       Boolean(item.isDefaultUnlocked) ||
@@ -685,6 +686,7 @@ export function CookieShopModal({ isOpen, onClose }: CookieShopModalProps) {
                       </div>
                     );
                   })}
+                  </div>
                 </div>
               </div>
             </div>

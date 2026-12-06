@@ -264,7 +264,7 @@ export function ScoreHeaderCard({
             )}
           </div>
 
-          <div className="mt-0.5 flex items-baseline gap-2.5">
+          <div className="mt-0.5 flex min-h-[2.25rem] flex-nowrap items-center gap-2.5">
             <div className="relative inline-flex items-baseline">
               {/* Radial starlight sparks bursting around the score digits */}
               {visiblePulse && sparks.length > 0 && (

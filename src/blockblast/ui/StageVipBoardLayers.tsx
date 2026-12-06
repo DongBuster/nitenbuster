@@ -30,6 +30,8 @@ const MOTE_SLOTS: readonly {
   { id: 'm6', pos: 'right-[22%] -bottom-2', mx: '-4px', my: '-8px', dur: '5.3s', delay: '1.5s', sizePx: 7 },
   { id: 'm7', pos: 'right-[20%] -top-2', mx: '5px', my: '-9px', dur: '4.2s', delay: '2.1s', sizePx: 8 },
   { id: 'm8', pos: 'left-[20%] -bottom-2', mx: '-5px', my: '-7px', dur: '5.0s', delay: '2.4s', sizePx: 6 },
+  { id: 'm9', pos: '-left-2.5 top-[50%]', mx: '-6px', my: '-8px', dur: '4.6s', delay: '0.4s', sizePx: 7 },
+  { id: 'm10', pos: '-right-2.5 top-[50%]', mx: '6px', my: '-8px', dur: '4.8s', delay: '1.6s', sizePx: 7 },
 ];
 
 function getMoteClipPath(vfxStyle: StageVfxStyle): string | undefined {
@@ -106,34 +108,80 @@ export function StageBoardVipFrame({
   stageTheme,
   reducedMotion,
 }: StageBoardVipFrameProps) {
-  const { vipTier, accentHex, sweepColorHex, vfxStyle } = stageTheme;
-  if (vipTier < 2) return null;
+  const { tier, vipTier, accentHex, sweepColorHex, vfxStyle } = stageTheme;
+  if (tier < 2) return null;
 
   const motionFlagClass = reducedMotion ? ' bb-no-motion' : '';
   const moteClip = getMoteClipPath(vfxStyle);
-  const moteCount = vipTier >= 5 ? 8 : 6;
+  const moteCount =
+    vipTier >= 5 ? 10 : vipTier >= 4 ? 8 : vipTier >= 3 ? 4 : 0;
+  const conicDurationSec =
+    vipTier >= 5 ? '3.8s' : vipTier >= 4 ? '4.8s' : vipTier >= 3 ? '6.2s' : '9.2s';
+  const conicOpacity =
+    vipTier >= 5 ? 1 : vipTier >= 4 ? 0.94 : vipTier >= 3 ? 0.85 : 0.62;
 
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 overflow-visible"
     >
-      {/* Tier 2+ (Stage 4+): Double beveled inner metallic rim + corner glow dots */}
+      {/* Stage 2+: Escalating luminous inner bevel rim */}
       <div
         className="absolute inset-[3px] z-[5] rounded-[20px] border transition-[border-color,box-shadow] duration-500"
         style={{
-          borderColor: `${sweepColorHex}55`,
-          boxShadow: `inset 0 0 12px ${accentHex}33`,
+          borderColor: `${sweepColorHex}${vipTier >= 4 ? '88' : vipTier >= 2 ? '66' : '40'}`,
+          boxShadow: `inset 0 0 ${8 + tier}px ${accentHex}${vipTier >= 4 ? '55' : vipTier >= 2 ? '3D' : '26'}`,
         }}
       />
 
-      {/* Tier 3+ (Stage 7+): GPU-compositor rotating conic light-trace border */}
-      {vipTier >= 3 && (
-        <div className="bb-vip-conic-mask absolute -inset-[2px] z-[15] overflow-hidden rounded-[25px]">
+      {/* Stage 2-3 (Tier 1 enhanced): Subtle 4-corner energy gleam dots */}
+      {tier >= 2 && vipTier < 3 && (
+        <>
+          <span
+            className="absolute -left-1 -top-1 z-20 h-2 w-2 rounded-full"
+            style={{ backgroundColor: sweepColorHex, boxShadow: `0 0 ${8 + tier}px ${accentHex}` }}
+          />
+          <span
+            className="absolute -right-1 -top-1 z-20 h-2 w-2 rounded-full"
+            style={{ backgroundColor: sweepColorHex, boxShadow: `0 0 ${8 + tier}px ${accentHex}` }}
+          />
+          <span
+            className="absolute -bottom-1 -left-1 z-20 h-2 w-2 rounded-full"
+            style={{ backgroundColor: accentHex, boxShadow: `0 0 ${8 + tier}px ${accentHex}` }}
+          />
+          <span
+            className="absolute -bottom-1 -right-1 z-20 h-2 w-2 rounded-full"
+            style={{ backgroundColor: accentHex, boxShadow: `0 0 ${8 + tier}px ${accentHex}` }}
+          />
+        </>
+      )}
+
+      {/* Stage 4+ (VIP Tier 2+): GPU-compositor rotating conic light-trace border (accelerates & intensifies with tier) */}
+      {vipTier >= 2 && (
+        <div
+          className="bb-vip-conic-mask absolute -inset-[2px] z-[15] overflow-hidden rounded-[25px]"
+          style={{ opacity: conicOpacity }}
+        >
           <div
             className={`bb-vip-conic-spin${motionFlagClass} absolute -inset-[45%]`}
             style={{
-              background: `conic-gradient(from 0deg, transparent 0deg, ${accentHex}BB 42deg, #FFFFFFEE 60deg, ${sweepColorHex}99 78deg, transparent 128deg, transparent 190deg, ${accentHex}88 232deg, ${sweepColorHex}BB 255deg, transparent 305deg)`,
+              animationDuration: conicDurationSec,
+              background:
+                vipTier >= 3
+                  ? `conic-gradient(from 0deg, transparent 0deg, ${accentHex}CC 42deg, #FFFFFFF2 60deg, ${sweepColorHex}AA 78deg, transparent 128deg, transparent 190deg, ${accentHex}99 232deg, ${sweepColorHex}CC 255deg, transparent 305deg)`
+                  : `conic-gradient(from 0deg, transparent 0deg, ${accentHex}99 36deg, ${sweepColorHex}DD 54deg, transparent 102deg, transparent 195deg, ${accentHex}77 235deg, transparent 285deg)`,
+            }}
+          />
+        </div>
+      )}
+
+      {/* Stage 16-20 (VIP Tier 5): Counter-rotating secondary prism light-trace border */}
+      {vipTier >= 5 && (
+        <div className="bb-vip-conic-mask absolute -inset-[4px] z-[14] overflow-hidden rounded-[27px] opacity-80">
+          <div
+            className={`bb-vip-conic-spin-rev${motionFlagClass} absolute -inset-[45%]`}
+            style={{
+              background: `conic-gradient(from 90deg, transparent 0deg, ${sweepColorHex}BB 34deg, #FFFFFFEE 48deg, transparent 96deg, transparent 180deg, ${accentHex}BB 214deg, #FFFFFFCC 228deg, transparent 276deg)`,
             }}
           />
         </div>
@@ -203,8 +251,8 @@ export function StageBoardVipFrame({
         </div>
       )}
 
-      {/* Tier 4+ (Stage 11+): Ambient elemental floating motes around outer frame */}
-      {vipTier >= 4 &&
+      {/* Stage 7+ (VIP Tier 3+): Ambient elemental floating motes around outer frame (4 -> 8 -> 10) */}
+      {moteCount > 0 &&
         MOTE_SLOTS.slice(0, moteCount).map((mote, idx) => {
           const style: MoteStyleVars = {
             width: `${mote.sizePx}px`,

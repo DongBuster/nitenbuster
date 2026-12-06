@@ -258,8 +258,8 @@ export function ModeSelectScreen({
       <div className="mx-auto flex min-h-dvh max-w-[92rem] flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
         {/* Hero Showcase Header */}
         <header className="relative overflow-hidden rounded-3xl border border-amber-500/25 bg-gradient-to-r from-[#341c11]/95 via-[#182235]/95 to-[#0f2920]/95 px-6 py-4 shadow-[0_14px_34px_rgba(0,0,0,0.42)]">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+            <div className="min-w-0 flex-1">
               <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-950/75 px-3 py-1 text-xs font-bold tracking-wide text-amber-200">
                 <Sparkles className="h-3.5 w-3.5 text-amber-400" />
                 <span>Winter Cabin Arcade</span>
@@ -267,7 +267,7 @@ export function ModeSelectScreen({
               <h1 className="mt-1.5 font-display text-3xl font-black tracking-tight text-[#FFFBF4] sm:text-4xl">
                 PAWS ARCADE 3D
               </h1>
-              <p className="mt-1 text-sm text-amber-100/80">
+              <p className="mt-1 max-w-2xl text-sm text-amber-100/80">
                 Chọn <span className="font-bold text-amber-300">Đấu Bài</span> cân não,{' '}
                 <span className="font-bold text-sky-300">Hỗn Chiến</span> vật lý,{' '}
                 <span className="font-bold text-emerald-300">Xếp Khối 8×8</span>,{' '}
@@ -277,61 +277,64 @@ export function ModeSelectScreen({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
-              {/* Account, Frames & Global Leaderboard Controls */}
+            <div className="flex flex-col gap-2 lg:shrink-0 lg:items-end">
+              {/* Row 1: Account, Frames & Global Leaderboard Controls */}
               <AccountPillButton
                 onOpenAccount={onOpenAccount}
                 onOpenLeaderboard={onOpenLeaderboard}
               />
 
-              {/* Cookies Stat (clicks through to Cookie Shop) */}
-              <button
-                type="button"
-                onClick={() => {
-                  playSfx('click');
-                  setShowShop(true);
-                }}
-                title="Mở Cửa Hàng Phụ Kiện Cookies"
-                aria-label={`Ví ${cookies.toLocaleString()} Cookies — Mở Cửa Hàng Phụ Kiện`}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-amber-400/35 bg-black/35 px-3.5 py-2 text-sm font-black text-amber-200 shadow-inner transition-colors hover:border-amber-300 hover:bg-amber-950/55 focus-visible:outline-2 focus-visible:outline-amber-300"
-              >
-                <Cookie className="h-4 w-4 text-amber-400" />
-                <span>{cookies.toLocaleString()} Cookies</span>
-              </button>
+              {/* Row 2: Cookies, Shop, Stats & 3D Studio */}
+              <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                {/* Cookies Stat (clicks through to Cookie Shop) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('click');
+                    setShowShop(true);
+                  }}
+                  title="Mở Cửa Hàng Phụ Kiện Cookies"
+                  aria-label={`Ví ${cookies.toLocaleString()} Cookies — Mở Cửa Hàng Phụ Kiện`}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-amber-400/35 bg-black/35 px-3.5 py-2 text-sm font-black text-amber-200 shadow-inner transition-colors hover:border-amber-300 hover:bg-amber-950/55 focus-visible:outline-2 focus-visible:outline-amber-300"
+                >
+                  <Cookie className="h-4 w-4 text-amber-400" />
+                  <span>{cookies.toLocaleString()} Cookies</span>
+                </button>
 
-              {/* Cookie Accessories Shop Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  playSfx('click');
-                  setShowShop(true);
-                }}
-                className="btn-tactile-wood inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-amber-400/45 px-3.5 py-2 text-xs font-extrabold text-amber-200 transition-colors hover:border-amber-300 hover:bg-amber-950/45 focus-visible:outline-2 focus-visible:outline-amber-300"
-              >
-                <ShoppingBag className="h-3.5 w-3.5 text-amber-400" />
-                <span>Cửa Hàng</span>
-              </button>
+                {/* Cookie Accessories Shop Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('click');
+                    setShowShop(true);
+                  }}
+                  className="btn-tactile-wood inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-amber-400/45 px-3.5 py-2 text-xs font-extrabold text-amber-200 transition-colors hover:border-amber-300 hover:bg-amber-950/45 focus-visible:outline-2 focus-visible:outline-amber-300"
+                >
+                  <ShoppingBag className="h-3.5 w-3.5 text-amber-400" />
+                  <span>Cửa Hàng</span>
+                </button>
 
-              {/* Win/Played Stat */}
-              <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-900/50 bg-black/35 px-3.5 py-2 text-xs font-bold text-amber-100/90 shadow-inner">
-                <Trophy className="h-3.5 w-3.5 text-amber-400" />
-                <span>
-                  {gamesWon} thắng / {gamesPlayed} ván
-                </span>
+                {/* Win/Played Stat */}
+                <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-900/50 bg-black/35 px-3.5 py-2 text-xs font-bold text-amber-100/90 shadow-inner">
+                  <Trophy className="h-3.5 w-3.5 text-amber-400" />
+                  <span>
+                    {gamesWon} thắng / {gamesPlayed} ván
+                  </span>
+                </div>
+
+                {/* 3D Studio Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('click');
+                    onOpenStudio3D();
+                  }}
+                  className="btn-tactile-wood inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-sky-400/35 px-3.5 py-2 text-xs font-extrabold text-sky-100 focus-visible:outline-2 focus-visible:outline-amber-300"
+                >
+                  <Boxes className="h-3.5 w-3.5 text-sky-300" />
+                  <span>3D Studio</span>
+                </button>
               </div>
-
-              {/* 3D Studio Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  playSfx('click');
-                  onOpenStudio3D();
-                }}
-                className="btn-tactile-wood inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-sky-400/35 px-3.5 py-2 text-xs font-extrabold text-sky-100 focus-visible:outline-2 focus-visible:outline-amber-300"
-              >
-                <Boxes className="h-3.5 w-3.5 text-sky-300" />
-                <span>3D Studio</span>
-              </button>
             </div>
           </div>
         </header>

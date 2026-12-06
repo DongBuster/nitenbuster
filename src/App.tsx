@@ -247,8 +247,16 @@ export function App() {
     initialSurvivalRoomCode,
   ]);
 
-  if (formFactor === 'mobile') {
-    return <MobileBlockScreen />;
+  const isMobilePlayableScreen =
+    screen === 'blockblast' || screen === 'blockblastRoom';
+
+  if (formFactor === 'mobile' && !isMobilePlayableScreen) {
+    return (
+      <MobileBlockScreen
+        onPlayBlockBlast={() => setScreen('blockblast')}
+        onPlayBlockBlastRoom={() => setScreen('blockblastRoom')}
+      />
+    );
   }
 
   return (

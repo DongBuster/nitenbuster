@@ -13,6 +13,7 @@ import {
 import {
   AlertTriangle,
   ArrowLeft,
+  Check,
   Cookie,
   Crown,
   Eye,
@@ -21,6 +22,7 @@ import {
   Layers,
   Music,
   RotateCcw,
+  Save,
   ShieldCheck,
   Sparkles,
   Trophy,
@@ -62,6 +64,12 @@ import {
   type TrayPiece,
 } from '../blockblast/engine/types';
 import type { MatchAction, MatchReceipt } from '../blockblast/engine/verify';
+import {
+  clearBlockBlastProgress,
+  loadBlockBlastProgress,
+  saveBlockBlastProgress,
+  type LoadedBlockBlastProgress,
+} from '../blockblast/engine/savedProgress';
 import type { BbEmoteEvent } from '../blockblast/online/protocol';
 import { useBlockBlastGlobalChat } from '../blockblast/online/useBlockBlastGlobalChat';
 import { AvatarFramePickerModal } from '../blockblast/ui/AvatarFramePickerModal';
@@ -85,6 +93,7 @@ import type { StageTransitionEvent } from '../blockblast/ui/StageTransitionOverl
 import { BlockTray, PieceMiniGrid } from '../blockblast/ui/BlockTray';
 import { MascotStage } from '../blockblast/ui/MascotStage';
 import { ScoreHeaderCard } from '../blockblast/ui/ScoreHeaderCard';
+import { StageAmbientBackground } from '../blockblast/ui/StageAmbientBackground';
 import {
   resolveScorePulseTier,
   type ScorePulseEvent,
@@ -561,7 +570,26 @@ export default function BlockBlastScreen({
   const roomModeRef = useRef<BlockBlastRoomModeConfig | undefined>(roomMode);
   roomModeRef.current = roomMode;
 
+  const restoredSaveRef = useRef<LoadedBlockBlastProgress | null | undefined>(
+    undefined,
+  );
+  if (restoredSaveRef.current === undefined) {
+    restoredSaveRef.current = roomMode ? null : loadBlockBlastProgress();
+  }
+  const initialRestored = restoredSaveRef.current;
+
   const [match, setMatch] = useState<MatchBundle>(() => {
+    if (initialRestored) {
+      return {
+        session: {
+          matchId: initialRestored.saved.matchId,
+          seed: initialRestored.saved.seed,
+          initialCookies: initialRestored.saved.initialCookies,
+          rescueEligible: initialRestored.saved.rescueEligible,
+        },
+        state: initialRestored.state,
+      };
+    }
     const initialSession = createMatchSession(cookies, roomMode);
     return {
       session: initialSession,
@@ -614,11 +642,19 @@ export default function BlockBlastScreen({
     matchRef.current = match;
   }, [match]);
 
-  const actionsRef = useRef<MatchAction[]>([]);
+  const actionsRef = useRef<MatchAction[]>(
+    initialRestored ? [...initialRestored.saved.actions] : [],
+  );
+  const elapsedPriorMsRef = useRef<number>(
+    initialRestored ? initialRestored.saved.elapsedMs : 0,
+  );
   const matchStartRef = useRef<number>(performance.now());
   const wasCountingDownRef = useRef<boolean>(Boolean(roomMode?.isCountingDown));
-  const bombPaidCountRef = useRef<number>(0);
+  const bombPaidCountRef = useRef<number>(
+    initialRestored ? initialRestored.saved.bombPaidCount : 0,
+  );
   const settledRef = useRef<boolean>(false);
+  const saveFeedbackTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const isCountingDown = Boolean(roomMode?.isCountingDown);
@@ -650,7 +686,14 @@ export default function BlockBlastScreen({
   const [boardShake, setBoardShake] = useState<'none' | 'sm' | 'lg'>('none');
   const [recentPlacedCells, setRecentPlacedCells] = useState<readonly { r: number; c: number }[]>([]);
   const [emotion, setEmotion] = useState<Emotion>('idle');
-  const [quip, setQuip] = useState<string>(IDLE_QUIPS[0]);
+  const [quip, setQuip] = useState<string>(
+    initialRestored
+      ? 'Đã khôi phục ván đang chơi dở! Tiếp tục phá kỷ lục nào!'
+      : IDLE_QUIPS[0],
+  );
+  const [saveFeedback, setSaveFeedback] = useState<'idle' | 'saved' | 'error'>(
+    'idle',
+  );
   const [liveAnnouncement, setLiveAnnouncement] = useState<string>('');
   const [settlement, setSettlement] = useState<SettlementSummary | null>(null);
   const [gameOverDismissed, setGameOverDismissed] = useState<boolean>(false);
@@ -679,6 +722,10 @@ export default function BlockBlastScreen({
       shakeResetTimerRef.current = null;
       placedResetTimerRef.current = null;
       stageTransitionTimerRef.current = null;
+      if (saveFeedbackTimerRef.current !== null) {
+        window.clearTimeout(saveFeedbackTimerRef.current);
+        saveFeedbackTimerRef.current = null;
+      }
       if (windowDragCleanupRef.current) {
         windowDragCleanupRef.current();
         windowDragCleanupRef.current = null;
@@ -715,8 +762,13 @@ export default function BlockBlastScreen({
 
       const elapsedMs = Math.max(
         0,
-        Math.round(performance.now() - matchStartRef.current),
+        Math.round(
+          elapsedPriorMsRef.current + (performance.now() - matchStartRef.current),
+        ),
       );
+      if (!roomModeRef.current) {
+        clearBlockBlastProgress();
+      }
       const receipt: MatchReceipt = {
         matchId: activeSession.matchId,
         seed: activeSession.seed,
@@ -1199,9 +1251,14 @@ export default function BlockBlastScreen({
     };
 
     actionsRef.current = [];
+    elapsedPriorMsRef.current = 0;
     matchStartRef.current = performance.now();
     bombPaidCountRef.current = 0;
     settledRef.current = false;
+    if (!roomModeRef.current) {
+      clearBlockBlastProgress();
+    }
+    setSaveFeedback('idle');
 
     matchRef.current = nextBundle;
     setMatch(nextBundle);
@@ -1232,6 +1289,62 @@ export default function BlockBlastScreen({
     }
     startNewMatch();
   }, [startNewMatch]);
+
+  const handleSaveProgress = useCallback(() => {
+    if (roomModeRef.current) return;
+    const current = matchRef.current;
+    if (
+      current.state.phase !== 'playing' ||
+      actionsRef.current.length === 0
+    ) {
+      return;
+    }
+
+    const totalElapsedMs = Math.max(
+      0,
+      Math.round(
+        elapsedPriorMsRef.current + (performance.now() - matchStartRef.current),
+      ),
+    );
+    const ok = saveBlockBlastProgress({
+      version: 1,
+      savedAt: Date.now(),
+      matchId: current.session.matchId,
+      seed: current.session.seed,
+      initialCookies: current.session.initialCookies,
+      rescueEligible: current.session.rescueEligible,
+      bombPaidCount: bombPaidCountRef.current,
+      elapsedMs: totalElapsedMs,
+      actions: [...actionsRef.current],
+    });
+
+    if (saveFeedbackTimerRef.current !== null) {
+      window.clearTimeout(saveFeedbackTimerRef.current);
+      saveFeedbackTimerRef.current = null;
+    }
+
+    if (ok) {
+      playSfx('click');
+      setSaveFeedback('saved');
+      setQuip(
+        'Đã lưu tiến trình ván hiện tại! Bạn có thể thoát và quay lại chơi tiếp bất cứ lúc nào.',
+      );
+      setLiveAnnouncement(
+        `Đã lưu tiến trình Block Blast ở ${current.state.score.toLocaleString('vi-VN')} điểm.`,
+      );
+    } else {
+      setSaveFeedback('error');
+      setQuip(
+        'Không thể lưu vào trình duyệt (có thể đang ở chế độ ẩn danh hoặc đầy bộ nhớ).',
+      );
+      setLiveAnnouncement('Không thể lưu tiến trình Block Blast.');
+    }
+
+    saveFeedbackTimerRef.current = window.setTimeout(() => {
+      saveFeedbackTimerRef.current = null;
+      setSaveFeedback('idle');
+    }, 2400);
+  }, []);
 
   // Sync floating drag transform to the latest pointer coordinates on mount/update
   // so fast drags never snap back to stale initialX/initialY.
@@ -1671,13 +1784,18 @@ export default function BlockBlastScreen({
     !roomMode?.isCountingDown;
 
   return (
-    <div className="min-h-dvh overflow-x-clip bg-[#1a100b] bg-[radial-gradient(circle_at_18%_0%,_#3a2114_0%,_transparent_46%),radial-gradient(circle_at_82%_0%,_#2c1810_0%,_transparent_46%),linear-gradient(180deg,_#1c110c_0%,_#120b08_100%)] text-[#FFF9F0] selection:bg-amber-300 selection:text-[#2C1B11]">
+    <div className="relative min-h-dvh overflow-x-clip bg-[#120b08] text-[#FFF9F0] selection:bg-amber-300 selection:text-[#2C1B11]">
+      <StageAmbientBackground
+        stageTheme={stageTheme}
+        reducedMotion={settings.reducedMotion}
+      />
+
       {/* Screen-reader polite announcer */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>
 
-      <div className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-2 px-2.5 py-2 sm:gap-2 sm:px-5 sm:py-2 lg:gap-2 lg:px-8 lg:py-2.5">
+      <div className="relative z-10 mx-auto flex min-h-dvh max-w-6xl flex-col gap-2 px-2.5 py-2 sm:gap-2 sm:px-5 sm:py-2 lg:gap-2 lg:px-8 lg:py-2.5">
         {/* Top Bar */}
         <header className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-[#24150e]/95 px-2.5 py-1.5 shadow-lg sm:rounded-3xl sm:px-4 sm:py-2">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -1817,6 +1935,42 @@ export default function BlockBlastScreen({
             {!roomMode && (
               <button
                 type="button"
+                onClick={handleSaveProgress}
+                disabled={state.phase !== 'playing' || state.movesCount === 0}
+                aria-label="Lưu tiến trình ván Block Blast hiện tại"
+                title={
+                  state.movesCount === 0
+                    ? 'Đặt ít nhất 1 khối để lưu tiến trình'
+                    : 'Lưu tiến trình ván hiện tại vào máy'
+                }
+                className={`inline-flex touch-target items-center justify-center gap-1.5 rounded-xl border px-2 py-1 text-xs font-extrabold transition-colors sm:px-3 ${FOCUS_RING_CLASS} ${
+                  saveFeedback === 'saved'
+                    ? 'border-emerald-400/70 bg-emerald-500/25 text-emerald-100 cursor-pointer'
+                    : saveFeedback === 'error'
+                      ? 'border-rose-400/70 bg-rose-500/25 text-rose-100 cursor-pointer'
+                      : state.phase !== 'playing' || state.movesCount === 0
+                        ? 'cursor-not-allowed border-amber-900/45 bg-[#170d08] text-amber-200/40'
+                        : 'btn-tactile-wood cursor-pointer border-sky-400/45 text-sky-100 hover:border-sky-300'
+                }`}
+              >
+                {saveFeedback === 'saved' ? (
+                  <Check aria-hidden="true" className="h-3.5 w-3.5 text-emerald-300" />
+                ) : (
+                  <Save aria-hidden="true" className="h-3.5 w-3.5 text-sky-300" />
+                )}
+                <span className="hidden sm:inline">
+                  {saveFeedback === 'saved'
+                    ? 'Đã Lưu!'
+                    : saveFeedback === 'error'
+                      ? 'Lỗi Lưu'
+                      : 'Lưu Ván'}
+                </span>
+              </button>
+            )}
+
+            {!roomMode && (
+              <button
+                type="button"
                 onClick={handleRestartRequest}
                 aria-label="Chơi lại ván mới"
                 className={`btn-tactile-wood inline-flex touch-target cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-800/60 px-2 py-1 text-xs font-extrabold text-amber-100 sm:px-3 ${FOCUS_RING_CLASS}`}
@@ -1856,9 +2010,9 @@ export default function BlockBlastScreen({
         )}
 
         {/* Main Gameplay Workspace */}
-        <main className="grid flex-1 grid-cols-1 items-start gap-2.5 lg:grid-cols-12 lg:items-center lg:gap-6">
-          {/* Left Side (Desktop: 4 cols) / Compact Header Cluster (Mobile) */}
-          <div className="flex flex-col gap-2 lg:col-span-4 lg:gap-2">
+        <main className="grid flex-1 grid-cols-1 items-start gap-2.5 lg:grid-cols-12 lg:items-start lg:gap-6">
+          {/* Left Side (Desktop: 4 cols, placed below board on Mobile) */}
+          <div className="order-2 flex flex-col gap-2 lg:order-1 lg:col-span-4 lg:gap-2">
             <MemoMascotStage
               animal={selectedAnimal}
               accessories={equippedList}
@@ -2067,10 +2221,10 @@ export default function BlockBlastScreen({
             </div>
           </div>
 
-          {/* Right Side (Desktop: 8 cols): Scoreboard + Board + Tray */}
+          {/* Right Side (Desktop: 8 cols, prioritized first on Mobile): Scoreboard + Board + Tray */}
           <section
             aria-label="Bảng điểm, bàn cờ và khay mảnh ghép"
-            className="flex flex-col items-center justify-center gap-2 lg:col-span-8 lg:gap-2"
+            className="order-1 flex flex-col items-center justify-start gap-2 lg:order-2 lg:col-span-8 lg:gap-2"
           >
             {roomMode && (
               <div className="flex w-full justify-center lg:hidden">

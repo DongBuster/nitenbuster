@@ -29,6 +29,7 @@
 @layer base {
   html {
     scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+    scrollbar-gutter: stable;
   }
 
   html,
@@ -372,6 +373,21 @@ dialog::backdrop {
     .bb-vip-conic-spin:not(.bb-no-motion) {
       animation: bb-vip-spin 6.5s linear infinite;
       will-change: transform;
+    }
+
+    .bb-vip-conic-spin-rev:not(.bb-no-motion) {
+      animation: bb-vip-spin 7.5s linear infinite reverse;
+      will-change: transform;
+    }
+
+    .bb-bg-orb-drift:not(.bb-no-motion) {
+      animation: bb-bg-orb-drift 14s ease-in-out infinite;
+      will-change: transform, opacity;
+    }
+
+    .bb-bg-mote:not(.bb-no-motion) {
+      animation: bb-bg-mote-rise var(--bb-bg-dur, 10s) linear infinite;
+      will-change: transform, opacity;
     }
 
     .bb-vip-rune-orbit:not(.bb-no-motion) {
@@ -1526,6 +1542,33 @@ dialog::backdrop {
   50% {
     opacity: 0.98;
     transform: scale(1.014);
+  }
+}
+
+@keyframes bb-bg-orb-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(24px, 18px, 0) scale(1.1);
+  }
+}
+
+@keyframes bb-bg-mote-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.6);
+  }
+  18% {
+    opacity: 0.65;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--bb-bg-drift-x, 16px), -140px, 0) scale(1.1);
   }
 }
 

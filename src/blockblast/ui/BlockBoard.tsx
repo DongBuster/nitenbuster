@@ -255,14 +255,14 @@ export const BlockBoard = memo(function BlockBoard({
         />
       )}
 
-      {/* Compositor-only breathing ambient halo unlocked on high stages (Stage 6-15; Tier 5 uses Sovereign pulse) */}
-      {stageTheme.tier >= 6 && stageTheme.vipTier < 5 && (
+      {/* Compositor-only breathing ambient halo escalating continuously from Stage 3 to Stage 15 (Tier 5 uses Sovereign pulse) */}
+      {stageTheme.tier >= 3 && stageTheme.vipTier < 5 && (
         <div
           aria-hidden="true"
           className={`bb-stage-aura${motionFlagClass} pointer-events-none absolute -inset-1 rounded-[28px]`}
           style={{
-            boxShadow: `0 0 ${24 + (stageTheme.tier - 5) * 4}px ${stageTheme.accentHex}66, inset 0 0 18px ${stageTheme.sweepColorHex}44`,
-            border: `1px solid ${stageTheme.accentHex}77`,
+            boxShadow: `0 0 ${14 + (stageTheme.tier - 2) * 3.2}px ${stageTheme.accentHex}${stageTheme.tier >= 10 ? '80' : stageTheme.tier >= 6 ? '66' : '44'}, inset 0 0 ${10 + stageTheme.tier}px ${stageTheme.sweepColorHex}44`,
+            border: `1px solid ${stageTheme.accentHex}${stageTheme.tier >= 8 ? '99' : '66'}`,
           }}
         />
       )}
@@ -331,7 +331,7 @@ export const BlockBoard = memo(function BlockBoard({
                     type="button"
                     onClick={() => onBoardCellClick?.(r, c)}
                     aria-label={`Ô hàng ${r + 1} cột ${c + 1}, ${statusText}`}
-                    className={`relative aspect-square w-full min-h-[36px] min-w-0 min-[360px]:min-w-[36px] rounded-[7px] border transition-[background-color,border-color,box-shadow] duration-500 focus-visible:z-30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-300 sm:min-h-[44px] sm:min-w-[44px] sm:rounded-[9px] lg:min-h-0 lg:min-w-0 ${
+                    className={`relative aspect-square w-full min-h-0 min-w-0 rounded-[7px] border transition-[background-color,border-color,box-shadow] duration-500 focus-visible:z-30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-300 sm:rounded-[9px] ${
                       isCheckerEven
                         ? stageTheme.cellEvenClass
                         : stageTheme.cellOddClass
