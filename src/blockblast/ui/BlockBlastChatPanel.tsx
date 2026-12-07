@@ -27,6 +27,11 @@ export interface BlockBlastChatPanelProps {
   mode?: 'embedded' | 'drawer';
   roomCode?: string;
   className?: string;
+  /** Optional controlled open state for drawer mode (e.g. triggered from compact mobile header). */
+  externalOpen?: boolean;
+  onExternalOpenChange?: (open: boolean) => void;
+  /** Hides the floating bottom-right trigger on < sm viewports so it never covers the BlockTray. */
+  hideMobileTrigger?: boolean;
 }
 
 const FOCUS_RING_CLASS =
@@ -49,11 +54,22 @@ export function BlockBlastChatPanel({
   mode = 'embedded',
   roomCode,
   className = '',
+  externalOpen,
+  onExternalOpenChange,
+  hideMobileTrigger = false,
 }: BlockBlastChatPanelProps) {
   const [activeTab, setActiveTab] = useState<BbChatChannel>(
     roomFeed ? 'room' : 'global',
   );
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [internalDrawerOpen, setInternalDrawerOpen] = useState(false);
+  const drawerOpen = externalOpen !== undefined ? externalOpen : internalDrawerOpen;
+  const setDrawerOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const resolved = typeof next === 'function' ? next(drawerOpen) : next;
+    if (externalOpen === undefined) {
+      setInternalDrawerOpen(resolved);
+    }
+    onExternalOpenChange?.(resolved);
+  };
   const [draft, setDraft] = useState('');
   const [unreadCount, setUnreadCount] = useState(0);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -317,7 +333,11 @@ export function BlockBlastChatPanel({
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
+    <div
+      className={`fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 ${
+        hideMobileTrigger && !drawerOpen ? 'pointer-events-none sm:pointer-events-auto' : ''
+      }`}
+    >
       {drawerOpen && panelBody}
       <button
         type="button"
@@ -327,7 +347,9 @@ export function BlockBlastChatPanel({
         }}
         aria-expanded={drawerOpen}
         aria-label={drawerOpen ? 'Thu gọn Chat Online' : 'Mở Chat Online'}
-        className={`relative inline-flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-amber-400/60 bg-[#26150d]/95 px-3.5 py-2 text-xs font-black text-amber-100 shadow-[0_10px_28px_rgba(0,0,0,0.55)] backdrop-blur-sm transition-transform hover:scale-105 ${FOCUS_RING_CLASS}`}
+        className={`relative cursor-pointer items-center gap-1.5 rounded-full border-2 border-amber-400/60 bg-[#26150d]/95 px-3.5 py-2 text-xs font-black text-amber-100 shadow-[0_10px_28px_rgba(0,0,0,0.55)] backdrop-blur-sm transition-transform hover:scale-105 ${
+          hideMobileTrigger ? 'hidden sm:inline-flex' : 'inline-flex'
+        } ${FOCUS_RING_CLASS}`}
       >
         <MessageCircle aria-hidden="true" className="h-4 w-4 text-amber-300" />
         <span>Chat Online</span>

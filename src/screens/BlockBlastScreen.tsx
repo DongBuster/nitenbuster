@@ -20,10 +20,12 @@ import {
   EyeOff,
   HelpCircle,
   Layers,
+  MessageCircle,
   Music,
   RotateCcw,
   Save,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Trophy,
   Users,
@@ -701,6 +703,8 @@ export default function BlockBlastScreen({
   const [gameOverDismissed, setGameOverDismissed] = useState<boolean>(false);
   const [showHelp, setShowHelp] = useState<boolean>(false);
   const [showRestartConfirm, setShowRestartConfirm] = useState<boolean>(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [mobileChatOpen, setMobileChatOpen] = useState<boolean>(false);
 
   const equippedList = useMemo(
     () => equippedAccessory[selectedAnimal] ?? [],
@@ -1797,41 +1801,207 @@ export default function BlockBlastScreen({
         {liveAnnouncement}
       </div>
 
-      <div className="relative z-10 mx-auto flex min-h-dvh max-w-6xl flex-col gap-2 px-2.5 py-2 sm:gap-2 sm:px-5 sm:py-2 lg:gap-2 lg:px-8 lg:py-2.5">
-        {/* Top Bar */}
-        <header className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-[#24150e]/95 px-2.5 py-1.5 shadow-lg sm:rounded-3xl sm:px-4 sm:py-2">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+      <div className="relative z-10 mx-auto flex min-h-dvh max-w-6xl flex-col gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-5 sm:py-2 lg:gap-2 lg:px-8 lg:py-2.5">
+        {/* Top Bar (1 compact row on mobile to maximize board visibility; full toolbar on sm+) */}
+        <header className="relative z-30 flex items-center justify-between gap-1.5 rounded-2xl border border-amber-500/25 bg-[#24150e]/95 px-2 py-1.5 shadow-lg sm:flex-wrap sm:gap-2 sm:rounded-3xl sm:px-4 sm:py-2">
+          <div className="flex min-w-0 items-center gap-1.5 sm:flex-wrap sm:gap-3">
             <button
               type="button"
               onClick={() => {
                 playSfx('click');
+                setMobileMenuOpen(false);
                 if (roomMode) {
                   roomMode.onLeaveRoom();
                 } else {
                   onBackToModeSelect();
                 }
               }}
-              className={`btn-tactile-wood inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-amber-900/60 px-2.5 py-1 text-xs font-extrabold text-amber-100 sm:rounded-2xl sm:px-3.5 sm:py-1.5 ${FOCUS_RING_CLASS}`}
+              aria-label={roomMode ? 'Rời Phòng' : 'Đổi Chế Độ'}
+              className={`btn-tactile-wood inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-900/60 text-xs font-extrabold text-amber-100 sm:h-auto sm:min-h-[36px] sm:w-auto sm:rounded-2xl sm:px-3.5 sm:py-1.5 ${FOCUS_RING_CLASS}`}
             >
-              <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5 text-amber-300" />
-              <span>{roomMode ? 'Rời Phòng' : 'Đổi Chế Độ'}</span>
+              <ArrowLeft aria-hidden="true" className="h-4 w-4 text-amber-300 sm:h-3.5 sm:w-3.5" />
+              <span className="hidden sm:inline">{roomMode ? 'Rời Phòng' : 'Đổi Chế Độ'}</span>
             </button>
 
-            <h1 className="font-display text-base font-black tracking-tight text-[#FFFBF4] sm:text-2xl">
+            <h1 className="truncate font-display text-sm font-black tracking-tight text-[#FFFBF4] sm:text-2xl">
               Block Blast PAWS
             </h1>
 
             {roomMode && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-950/75 px-2.5 py-1 text-[11px] font-black text-emerald-200">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-950/75 px-2 py-0.5 text-[10px] font-black text-emerald-200 sm:px-2.5 sm:py-1 sm:text-[11px]">
                 <Users aria-hidden="true" className="h-3 w-3 text-emerald-300" />
                 <span>
-                  Phòng {roomMode.roomCode} · Ván #{roomMode.roundNumber}
+                  {roomMode.roomCode} · #{roomMode.roundNumber}
                 </span>
               </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+          {/* Compact Mobile Action Strip (< sm) */}
+          <div className="flex shrink-0 items-center gap-1 sm:hidden">
+            {!roomMode && (
+              <button
+                type="button"
+                onClick={handleSaveProgress}
+                disabled={state.phase !== 'playing' || state.movesCount === 0}
+                aria-label="Lưu tiến trình ván hiện tại"
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${FOCUS_RING_CLASS} ${
+                  saveFeedback === 'saved'
+                    ? 'border-emerald-400/70 bg-emerald-500/25 text-emerald-100'
+                    : saveFeedback === 'error'
+                      ? 'border-rose-400/70 bg-rose-500/25 text-rose-100'
+                      : state.phase !== 'playing' || state.movesCount === 0
+                        ? 'cursor-not-allowed border-amber-900/45 bg-[#170d08] text-amber-200/40'
+                        : 'btn-tactile-wood cursor-pointer border-sky-400/45 text-sky-200'
+                }`}
+              >
+                {saveFeedback === 'saved' ? (
+                  <Check aria-hidden="true" className="h-4 w-4 text-emerald-300" />
+                ) : (
+                  <Save aria-hidden="true" className="h-4 w-4 text-sky-300" />
+                )}
+              </button>
+            )}
+
+            {!roomMode && (
+              <button
+                type="button"
+                onClick={handleRestartRequest}
+                aria-label="Chơi lại ván mới"
+                className={`btn-tactile-wood inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-amber-800/60 text-amber-200 ${FOCUS_RING_CLASS}`}
+              >
+                <RotateCcw aria-hidden="true" className="h-4 w-4 text-amber-300" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('click');
+                setMobileMenuOpen(false);
+                setMobileChatOpen((v) => !v);
+              }}
+              aria-expanded={mobileChatOpen}
+              aria-label="Mở Chat Online"
+              className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border transition-colors ${FOCUS_RING_CLASS} ${
+                mobileChatOpen
+                  ? 'border-amber-300 bg-amber-500/25 text-amber-100'
+                  : 'border-amber-700/50 bg-[#170d08] text-amber-200'
+              }`}
+            >
+              <MessageCircle aria-hidden="true" className="h-4 w-4 text-amber-300" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('click');
+                setMobileChatOpen(false);
+                setMobileMenuOpen((v) => !v);
+              }}
+              aria-expanded={mobileMenuOpen}
+              aria-label="Mở tiện ích & cài đặt"
+              className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border transition-colors ${FOCUS_RING_CLASS} ${
+                mobileMenuOpen
+                  ? 'border-amber-300 bg-amber-500/25 text-amber-100'
+                  : 'border-amber-700/50 bg-[#170d08] text-amber-200'
+              }`}
+            >
+              {mobileMenuOpen ? (
+                <X aria-hidden="true" className="h-4 w-4 text-amber-200" />
+              ) : (
+                <SlidersHorizontal aria-hidden="true" className="h-4 w-4 text-amber-300" />
+              )}
+            </button>
+          </div>
+
+          {/* Mobile Compact Dropdown Drawer (overlays cleanly without shifting the board) */}
+          {mobileMenuOpen && (
+            <div className="absolute right-0 top-[calc(100%+6px)] z-40 flex w-64 flex-col gap-2.5 rounded-2xl border border-amber-400/35 bg-[#24150e]/98 p-3 shadow-[0_18px_40px_rgba(0,0,0,0.75)] sm:hidden">
+              <div className="flex items-center justify-between gap-2 text-xs font-black">
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/30 bg-[#170d08] px-2.5 py-1 text-amber-200">
+                  <Cookie aria-hidden="true" className="h-3.5 w-3.5 text-amber-400" />
+                  <span className="tabular-nums">{cookies.toLocaleString('vi-VN')}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-800/60 bg-[#170d08] px-2.5 py-1 text-amber-100/90">
+                  <Trophy aria-hidden="true" className="h-3.5 w-3.5 text-amber-400" />
+                  <span className="tabular-nums">{blockBlastBestScore.toLocaleString('vi-VN')}đ</span>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5">
+                <button
+                  type="button"
+                  onClick={toggleSfx}
+                  aria-pressed={settings.sfxEnabled}
+                  aria-label={settings.sfxEnabled ? 'Tắt âm thanh hiệu ứng' : 'Bật âm thanh hiệu ứng'}
+                  className={`inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border transition-colors ${FOCUS_RING_CLASS} ${
+                    settings.sfxEnabled
+                      ? 'border-emerald-400/45 bg-emerald-500/20 text-emerald-200'
+                      : 'border-amber-900/50 bg-[#170d08] text-amber-200/55'
+                  }`}
+                >
+                  {settings.sfxEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleBgm}
+                  aria-pressed={settings.bgmEnabled}
+                  aria-label={settings.bgmEnabled ? 'Tắt nhạc nền cabin' : 'Bật nhạc nền cabin'}
+                  className={`inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border transition-colors ${FOCUS_RING_CLASS} ${
+                    settings.bgmEnabled
+                      ? 'border-emerald-400/45 bg-emerald-500/20 text-emerald-200'
+                      : 'border-amber-900/50 bg-[#170d08] text-amber-200/55'
+                  }`}
+                >
+                  <Music className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleColorblind}
+                  aria-pressed={settings.colorblindMode}
+                  aria-label={settings.colorblindMode ? 'Tắt hỗ trợ mù màu' : 'Bật hỗ trợ mù màu'}
+                  className={`inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border transition-colors ${FOCUS_RING_CLASS} ${
+                    settings.colorblindMode
+                      ? 'border-sky-400/50 bg-sky-500/20 text-sky-200'
+                      : 'border-amber-900/50 bg-[#170d08] text-amber-200/65'
+                  }`}
+                >
+                  {settings.colorblindMode ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('click');
+                    setMobileMenuOpen(false);
+                    setShowHelp(true);
+                  }}
+                  aria-label="Hướng dẫn luật chơi Block Blast"
+                  className={`inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-amber-700/50 bg-[#1c100a] text-amber-200 ${FOCUS_RING_CLASS}`}
+                >
+                  <HelpCircle className="h-4 w-4" />
+                </button>
+              </div>
+
+              {!roomMode && onOpenRoomMode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('click');
+                    setMobileMenuOpen(false);
+                    onOpenRoomMode();
+                  }}
+                  className={`btn-tactile-emerald inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-black text-white ${FOCUS_RING_CLASS}`}
+                >
+                  <Users aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>Phòng Đấu Online</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Full Tablet / Desktop Action Strip (sm+) */}
+          <div className="hidden flex-wrap items-center gap-1 sm:flex sm:gap-2">
             {/* Cookies badge */}
             <div
               aria-label={`Hiện có ${cookies.toLocaleString('vi-VN')} Cookies`}
@@ -2451,11 +2621,14 @@ export default function BlockBlastScreen({
         );
       })()}
 
-      {/* Floating Online Chat Drawer (Room + Global Chat) */}
+      {/* Floating Online Chat Drawer (Room + Global Chat; triggered from top bar on mobile so it never covers BlockTray) */}
       <BlockBlastChatPanel
         mode="drawer"
         roomCode={roomMode?.roomCode}
         roomFeed={roomMode?.roomChatFeed ?? null}
+        externalOpen={mobileChatOpen}
+        onExternalOpenChange={setMobileChatOpen}
+        hideMobileTrigger
         globalFeed={{
           configured: globalChat.configured,
           connected: globalChat.connected,
