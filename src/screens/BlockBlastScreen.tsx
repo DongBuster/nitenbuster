@@ -630,8 +630,8 @@ export default function BlockBlastScreen({
     true,
   );
 
-  // Unlock milestone Avatar Frames slightly after the peak Stage Up burst frame
-  // so synchronous localStorage signing & profile notifications never stutter the explosion.
+  // Unlock milestone Avatar Frames after the 1.2s Stage Up explosion finishes
+  // so synchronous localStorage signing & profile notifications never contend with the VFX.
   useEffect(() => {
     if (stageNumber <= 1) return;
     let toastTimer: number | null = null;
@@ -644,7 +644,7 @@ export default function BlockBlastScreen({
           setFrameUnlockToast((cur) => (cur === latestFrame ? null : cur));
         }, 4800);
       }
-    }, 450);
+    }, 1350);
     return () => {
       window.clearTimeout(deferTimer);
       if (toastTimer !== null) {
@@ -915,7 +915,12 @@ export default function BlockBlastScreen({
       matchRef.current = nextBundle;
       setMatch(nextBundle);
 
-      triggerPlacedPop(outcome.placedCells);
+      // On Stage Up / All Clear the board is empty; skip redundant placed-cell pop timer & re-render
+      if (!outcome.stageUp && !outcome.allClear) {
+        triggerPlacedPop(outcome.placedCells);
+      } else {
+        setRecentPlacedCells([]);
+      }
 
       if (outcome.pointsEarned > 0) {
         const tier = resolveScorePulseTier(outcome, options.source);
@@ -965,11 +970,13 @@ export default function BlockBlastScreen({
         stageThemeAfter,
       );
       const effectiveCallout = outcome.stageUp ? undefined : callout;
-      const burstLifetimeMs = isAllClearBurst
-        ? BURST_LIFETIME_ALL_CLEAR_MS
-        : callout.tier === 'normal'
-          ? BURST_LIFETIME_STANDARD_MS
-          : BURST_LIFETIME_ACTION_MS;
+      const burstLifetimeMs = outcome.stageUp
+        ? 1200
+        : isAllClearBurst
+          ? BURST_LIFETIME_ALL_CLEAR_MS
+          : callout.tier === 'normal'
+            ? BURST_LIFETIME_STANDARD_MS
+            : BURST_LIFETIME_ACTION_MS;
 
       if (isBombBlast) {
         playSfx('candyBomb');
@@ -982,15 +989,19 @@ export default function BlockBlastScreen({
         playSfx('blockPlace');
       }
 
-      if (
-        isAllClearBurst ||
-        isBombBlast ||
-        lineCount >= 2 ||
-        (lineCount > 0 && outcome.streakAfter >= 3)
-      ) {
-        triggerBoardShake('lg');
-      } else if (lineCount === 1 && outcome.stageAfter >= 2) {
-        triggerBoardShake('sm');
+      // Skip full-board wrapper shake during Stage Up so the 492x492 board frame is not
+      // promoted/de-promoted as an extra composite surface while StageTransitionOverlay runs.
+      if (!outcome.stageUp) {
+        if (
+          isAllClearBurst ||
+          isBombBlast ||
+          lineCount >= 2 ||
+          (lineCount > 0 && outcome.streakAfter >= 3)
+        ) {
+          triggerBoardShake('lg');
+        } else if (lineCount === 1 && outcome.stageAfter >= 2) {
+          triggerBoardShake('sm');
+        }
       }
 
       const isMobile = !isDesktopRef.current;
@@ -2281,7 +2292,7 @@ export default function BlockBlastScreen({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div
-                  className={`inline-flex max-w-full items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-black leading-tight transition-colors duration-500 sm:text-xs ${stageTheme.badgeClass}`}
+                  className={`inline-flex max-w-full items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-black leading-tight sm:text-xs ${stageTheme.badgeClass}`}
                 >
                   <span>
                     Stage {stageNumber} · {stageTheme.name}
@@ -2332,7 +2343,7 @@ export default function BlockBlastScreen({
                       title={`Stage ${theme.tier}: ${theme.name}${
                         isFrameMilestone ? ' (Mốc nhận Khung Avatar)' : ''
                       }`}
-                      className={`h-2 rounded-full transition-all duration-300 ${
+                      className={`h-2 rounded-full ${
                         isCurrent
                           ? 'scale-y-125 ring-1 ring-white/85'
                           : isFrameMilestone

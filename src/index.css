@@ -378,7 +378,7 @@ dialog::backdrop {
     }
 
     .bb-bg-mote:not(.bb-no-motion) {
-      animation: bb-bg-mote-rise var(--bb-bg-dur, 10s) linear infinite;
+      animation: bb-bg-mote-rise 10s linear infinite;
     }
 
     .bb-vip-rune-orbit:not(.bb-no-motion) {
@@ -386,7 +386,7 @@ dialog::backdrop {
     }
 
     .bb-vip-mote:not(.bb-no-motion) {
-      animation: bb-vip-mote-float var(--bb-mote-dur, 4.8s) ease-in-out infinite;
+      animation: bb-vip-mote-float 4.8s ease-in-out infinite;
     }
 
     .bb-vip-sovereign-pulse:not(.bb-no-motion) {
@@ -487,7 +487,7 @@ dialog::backdrop {
     mask-composite: exclude;
   }
 
-  /* Subtle VIP tile surface gloss (Tier 3+) */
+  /* Subtle VIP tile surface gloss (Tier 3+) — 2-stop sRGB analytic shader */
   .bb-vip-tile-sheen::after {
     content: '';
     position: absolute;
@@ -495,10 +495,8 @@ dialog::backdrop {
     pointer-events: none;
     background: linear-gradient(
       135deg,
-      rgba(255, 255, 255, 0.34) 0%,
-      rgba(255, 255, 255, 0.08) 38%,
-      transparent 54%,
-      rgba(255, 255, 255, 0.14) 100%
+      rgba(255, 255, 255, 0.28) 0%,
+      rgba(255, 255, 255, 0) 62%
     );
   }
 
@@ -517,352 +515,174 @@ dialog::backdrop {
     }
   }
 
-  /* Block Blast progressive ornate stage frame rim patterns */
+  /* Block Blast progressive stage frame rims (unified 2-stop sRGB linear-gradients to prevent cold Skia shader stalls on Stage Up) */
   .bb-frame-rim-timber {
-    background-image:
-      repeating-linear-gradient(
-        90deg,
-        rgba(217, 155, 82, 0.22) 0 3px,
-        transparent 3px 11px
-      ),
-      repeating-linear-gradient(
-        0deg,
-        rgba(0, 0, 0, 0.22) 0 1px,
-        transparent 1px 6px
-      ),
-      linear-gradient(180deg, #54331f, #2b170d);
+    background-image: linear-gradient(180deg, #54331f, #2b170d);
   }
 
   .bb-frame-rim-aurora {
-    background-image:
-      repeating-linear-gradient(
-        45deg,
-        rgba(125, 211, 252, 0.16) 0 2px,
-        transparent 2px 10px
-      ),
-      linear-gradient(180deg, #163e61, #0a1e32);
+    background-image: linear-gradient(180deg, #163e61, #0a1e32);
   }
 
   .bb-frame-rim-sakura {
-    background-image:
-      radial-gradient(circle, rgba(251, 207, 232, 0.26) 1.5px, transparent 2px),
-      linear-gradient(180deg, #4b1d45, #210b1e);
-    background-size: 12px 12px, 100% 100%;
+    background-image: linear-gradient(180deg, #4b1d45, #210b1e);
   }
 
   .bb-frame-rim-royal {
-    background-image:
-      repeating-linear-gradient(
-        90deg,
-        rgba(250, 204, 21, 0.28) 0 4px,
-        transparent 4px 8px,
-        rgba(225, 29, 72, 0.18) 8px 10px,
-        transparent 10px 14px
-      ),
-      repeating-linear-gradient(
-        0deg,
-        rgba(250, 204, 21, 0.24) 0 4px,
-        transparent 4px 12px
-      ),
-      linear-gradient(180deg, #402b0e, #1b1105);
+    background-image: linear-gradient(180deg, #452e0e, #1b1105);
   }
 
   .bb-frame-rim-celestial {
-    background-image:
-      radial-gradient(circle, rgba(224, 242, 254, 0.35) 1px, transparent 1.5px),
-      repeating-linear-gradient(
-        90deg,
-        rgba(167, 139, 250, 0.22) 0 1px,
-        transparent 1px 9px
-      ),
-      linear-gradient(180deg, #2d1d61, #10082b);
-    background-size: 16px 16px, 100% 100%, 100% 100%;
+    background-image: linear-gradient(180deg, #2d1d61, #10082b);
   }
 
   .bb-frame-rim-inferno {
-    background-image:
-      repeating-linear-gradient(
-        -45deg,
-        rgba(251, 146, 60, 0.24) 0 3px,
-        transparent 3px 11px,
-        rgba(244, 63, 94, 0.2) 11px 13px,
-        transparent 13px 20px
-      ),
-      linear-gradient(180deg var(--in-oklab), #4d190a, #1d0704);
+    background-image: linear-gradient(180deg, #4d190a, #1d0704);
   }
 
   .bb-frame-rim-emerald-jade {
-    background-image:
-      repeating-linear-gradient(
-        60deg,
-        rgba(52, 211, 153, 0.2) 0 2px,
-        transparent 2px 12px
-      ),
-      repeating-linear-gradient(
-        -60deg,
-        rgba(250, 204, 21, 0.16) 0 2px,
-        transparent 2px 12px
-      ),
-      linear-gradient(180deg var(--in-oklab), #104233, #051b14);
+    background-image: linear-gradient(180deg, #104233, #051b14);
   }
 
   .bb-frame-rim-cyber-neon {
-    background-image:
-      repeating-linear-gradient(
-        90deg,
-        rgba(34, 211, 238, 0.26) 0 1px,
-        transparent 1px 10px
-      ),
-      repeating-linear-gradient(
-        0deg,
-        rgba(236, 72, 153, 0.22) 0 1px,
-        transparent 1px 10px
-      ),
-      linear-gradient(180deg var(--in-oklch), #15254d, #070d21);
+    background-image: linear-gradient(180deg, #15254d, #070d21);
   }
 
   .bb-frame-rim-eclipse {
-    background-image:
-      radial-gradient(circle at 50% 0%, rgba(251, 146, 60, 0.34), transparent 55%),
-      repeating-linear-gradient(
-        90deg,
-        rgba(167, 139, 250, 0.2) 0 2px,
-        transparent 2px 14px
-      ),
-      linear-gradient(180deg var(--in-oklab), #29134a, #0a0417);
+    background-image: linear-gradient(180deg, #29134a, #0a0417);
   }
 
   .bb-frame-rim-prism-eternal {
-    background-image:
-      radial-gradient(circle, rgba(255, 255, 255, 0.42) 1px, transparent 1.6px),
-      linear-gradient(
-        135deg var(--in-oklch),
-        rgba(250, 204, 21, 0.28) 0%,
-        rgba(34, 211, 238, 0.28) 50%,
-        rgba(217, 70, 239, 0.3) 100%
-      ),
-      linear-gradient(180deg var(--in-oklab), #331b66, #110829);
-    background-size: 14px 14px, 100% 100%, 100% 100%;
+    background-image: linear-gradient(135deg, #3b1d70, #110829);
   }
 
   .bb-frame-rim-abyss-ocean {
-    background-image:
-      repeating-linear-gradient(120deg, rgba(56, 189, 248, 0.22) 0 2px, transparent 2px 12px),
-      linear-gradient(180deg var(--in-oklab), #0d3a63, #031324);
+    background-image: linear-gradient(180deg, #0d3a63, #031324);
   }
 
   .bb-frame-rim-golden-pharaoh {
-    background-image:
-      repeating-linear-gradient(90deg, rgba(251, 191, 36, 0.28) 0 5px, transparent 5px 12px),
-      repeating-linear-gradient(0deg, rgba(37, 99, 235, 0.2) 0 3px, transparent 3px 12px),
-      linear-gradient(180deg var(--in-oklab), #422f10, #191105);
+    background-image: linear-gradient(180deg, #422f10, #191105);
   }
 
   .bb-frame-rim-crimson-samurai {
-    background-image:
-      repeating-linear-gradient(-45deg, rgba(244, 63, 94, 0.26) 0 3px, transparent 3px 10px),
-      linear-gradient(180deg var(--in-oklab), #4d101b, #1c0509);
+    background-image: linear-gradient(180deg, #4d101b, #1c0509);
   }
 
   .bb-frame-rim-frost-valkyrie {
-    background-image:
-      repeating-linear-gradient(45deg, rgba(224, 242, 254, 0.24) 0 2px, transparent 2px 11px),
-      repeating-linear-gradient(-45deg, rgba(129, 140, 248, 0.2) 0 2px, transparent 2px 11px),
-      linear-gradient(180deg var(--in-oklab), #23386b, #0c142b);
+    background-image: linear-gradient(180deg, #23386b, #0c142b);
   }
 
   .bb-frame-rim-solar-phoenix {
-    background-image:
-      radial-gradient(circle at 50% 0%, rgba(254, 240, 138, 0.38), transparent 60%),
-      repeating-linear-gradient(-30deg, rgba(251, 146, 60, 0.26) 0 3px, transparent 3px 12px),
-      linear-gradient(180deg var(--in-oklch), #5c220a, #1f0903);
+    background-image: linear-gradient(180deg, #5c220a, #1f0903);
   }
 
   .bb-frame-rim-void-nebula {
-    background-image:
-      radial-gradient(circle, rgba(249, 168, 212, 0.35) 1px, transparent 1.6px),
-      linear-gradient(135deg var(--in-oklch), rgba(147, 51, 234, 0.28), rgba(219, 39, 119, 0.24)),
-      linear-gradient(180deg var(--in-oklab), #311259, #0e041e);
-    background-size: 16px 16px, 100% 100%, 100% 100%;
+    background-image: linear-gradient(135deg, #391566, #0e041e);
   }
 
   .bb-frame-rim-jade-dragon {
-    background-image:
-      repeating-linear-gradient(60deg, rgba(52, 211, 153, 0.24) 0 3px, transparent 3px 10px),
-      repeating-linear-gradient(-60deg, rgba(34, 211, 238, 0.2) 0 3px, transparent 3px 10px),
-      linear-gradient(180deg var(--in-oklab), #0d4a3d, #041d18);
+    background-image: linear-gradient(180deg, #0d4a3d, #041d18);
   }
 
   .bb-frame-rim-arcane-clockwork {
-    background-image:
-      repeating-linear-gradient(90deg, rgba(245, 158, 11, 0.26) 0 4px, transparent 4px 10px),
-      repeating-linear-gradient(0deg, rgba(139, 92, 246, 0.2) 0 2px, transparent 2px 10px),
-      linear-gradient(180deg var(--in-oklab), #3f2b15, #170f07);
+    background-image: linear-gradient(180deg, #3f2b15, #170f07);
   }
 
   .bb-frame-rim-supernova-core {
-    background-image:
-      radial-gradient(circle, rgba(255, 255, 255, 0.45) 1px, transparent 1.6px),
-      linear-gradient(135deg var(--in-oklch), rgba(244, 63, 94, 0.32), rgba(14, 165, 233, 0.3)),
-      linear-gradient(180deg var(--in-oklab), #42124a, #15051a);
-    background-size: 15px 15px, 100% 100%, 100% 100%;
+    background-image: linear-gradient(135deg, #4b1552, #15051a);
   }
 
   .bb-frame-rim-astral-sovereign {
-    background-image:
-      radial-gradient(circle, rgba(254, 240, 138, 0.48) 1.2px, transparent 1.8px),
-      linear-gradient(
-        135deg var(--in-oklch),
-        rgba(250, 204, 21, 0.34) 0%,
-        rgba(16, 185, 129, 0.32) 50%,
-        rgba(168, 85, 247, 0.34) 100%
-      ),
-      linear-gradient(180deg var(--in-oklab), #204650, #09181e);
-    background-size: 14px 14px, 100% 100%, 100% 100%;
+    background-image: linear-gradient(135deg, #214e59, #09181e);
   }
 
-  /* Block Blast stage board well subtle ambient washes */
+  /* Block Blast stage board well subtle ambient washes (unified 2-stop sRGB gradients) */
   .bb-well-timber {
-    background-image: repeating-linear-gradient(
-      90deg,
-      rgba(255, 214, 153, 0.03) 0 12px,
-      transparent 12px 26px
-    );
+    background-image: linear-gradient(180deg, rgba(255, 214, 153, 0.05), transparent);
   }
 
   .bb-well-aurora {
-    background-image: radial-gradient(
-      ellipse at 50% 0%,
-      rgba(56, 189, 248, 0.15),
-      transparent 68%
-    );
+    background-image: linear-gradient(180deg, rgba(56, 189, 248, 0.14), transparent);
   }
 
   .bb-well-sakura {
-    background-image: radial-gradient(
-      ellipse at 80% 12%,
-      rgba(244, 114, 182, 0.14),
-      transparent 62%
-    );
+    background-image: linear-gradient(180deg, rgba(244, 114, 182, 0.14), transparent);
   }
 
   .bb-well-royal {
-    background-image: linear-gradient(
-      135deg,
-      rgba(250, 204, 21, 0.09) 0%,
-      transparent 45%,
-      rgba(225, 29, 72, 0.07) 100%
-    );
+    background-image: linear-gradient(135deg, rgba(250, 204, 21, 0.11), transparent);
   }
 
   .bb-well-celestial {
-    background-image:
-      radial-gradient(circle at 22% 22%, rgba(99, 102, 241, 0.2), transparent 46%),
-      radial-gradient(circle at 80% 78%, rgba(6, 182, 212, 0.16), transparent 50%);
+    background-image: linear-gradient(135deg, rgba(99, 102, 241, 0.18), transparent);
   }
 
   .bb-well-inferno {
-    background-image:
-      radial-gradient(ellipse at 50% 100%, rgba(249, 115, 22, 0.22), transparent 58%),
-      radial-gradient(circle at 20% 20%, rgba(244, 63, 94, 0.16), transparent 46%);
+    background-image: linear-gradient(0deg, rgba(249, 115, 22, 0.2), transparent);
   }
 
   .bb-well-emerald-jade {
-    background-image:
-      radial-gradient(ellipse at 50% 0%, rgba(16, 185, 129, 0.2), transparent 62%),
-      linear-gradient(135deg, rgba(250, 204, 21, 0.08) 0%, transparent 55%);
+    background-image: linear-gradient(180deg, rgba(16, 185, 129, 0.18), transparent);
   }
 
   .bb-well-cyber-neon {
-    background-image:
-      linear-gradient(90deg, rgba(34, 211, 238, 0.06) 1px, transparent 1px),
-      linear-gradient(0deg, rgba(236, 72, 153, 0.06) 1px, transparent 1px),
-      radial-gradient(circle at 80% 18%, rgba(236, 72, 153, 0.18), transparent 48%),
-      radial-gradient(circle at 18% 82%, rgba(6, 182, 212, 0.2), transparent 50%);
-    background-size: 24px 24px, 24px 24px, 100% 100%, 100% 100%;
+    background-image: linear-gradient(135deg, rgba(34, 211, 238, 0.16), rgba(236, 72, 153, 0.12));
   }
 
   .bb-well-eclipse {
-    background-image:
-      radial-gradient(circle at 50% 50%, rgba(251, 146, 60, 0.14) 0%, rgba(124, 58, 237, 0.18) 38%, transparent 70%);
+    background-image: linear-gradient(180deg, rgba(124, 58, 237, 0.18), rgba(251, 146, 60, 0.08));
   }
 
   .bb-well-prism-eternal {
-    background-image:
-      radial-gradient(circle at 18% 18%, rgba(250, 204, 21, 0.18), transparent 46%),
-      radial-gradient(circle at 82% 24%, rgba(34, 211, 238, 0.18), transparent 46%),
-      radial-gradient(circle at 50% 85%, rgba(217, 70, 239, 0.22), transparent 52%);
+    background-image: linear-gradient(135deg, rgba(250, 204, 21, 0.14), rgba(217, 70, 239, 0.16));
   }
 
   .bb-well-abyss-ocean {
-    background-image:
-      radial-gradient(ellipse at 50% 100%, rgba(20, 184, 166, 0.2), transparent 60%),
-      radial-gradient(circle at 25% 15%, rgba(56, 189, 248, 0.18), transparent 48%);
+    background-image: linear-gradient(180deg, rgba(56, 189, 248, 0.16), rgba(20, 184, 166, 0.12));
   }
 
   .bb-well-golden-pharaoh {
-    background-image:
-      radial-gradient(ellipse at 50% 0%, rgba(251, 191, 36, 0.18), transparent 58%),
-      radial-gradient(circle at 80% 80%, rgba(37, 99, 235, 0.16), transparent 48%);
+    background-image: linear-gradient(180deg, rgba(251, 191, 36, 0.16), rgba(37, 99, 235, 0.1));
   }
 
   .bb-well-crimson-samurai {
-    background-image:
-      linear-gradient(135deg, rgba(220, 38, 38, 0.16) 0%, transparent 50%, rgba(234, 179, 8, 0.12) 100%);
+    background-image: linear-gradient(135deg, rgba(220, 38, 38, 0.16), rgba(234, 179, 8, 0.1));
   }
 
   .bb-well-frost-valkyrie {
-    background-image:
-      radial-gradient(circle at 50% 20%, rgba(186, 230, 253, 0.2), transparent 54%),
-      radial-gradient(circle at 20% 80%, rgba(129, 140, 248, 0.18), transparent 50%);
+    background-image: linear-gradient(180deg, rgba(186, 230, 253, 0.16), rgba(129, 140, 248, 0.12));
   }
 
   .bb-well-solar-phoenix {
-    background-image:
-      radial-gradient(ellipse at 50% 85%, rgba(249, 115, 22, 0.25), transparent 58%),
-      radial-gradient(circle at 50% 15%, rgba(250, 204, 21, 0.2), transparent 50%);
+    background-image: linear-gradient(0deg, rgba(249, 115, 22, 0.22), rgba(250, 204, 21, 0.12));
   }
 
   .bb-well-void-nebula {
-    background-image:
-      radial-gradient(circle at 30% 30%, rgba(147, 51, 234, 0.24), transparent 52%),
-      radial-gradient(circle at 75% 75%, rgba(219, 39, 119, 0.2), transparent 52%);
+    background-image: linear-gradient(135deg, rgba(147, 51, 234, 0.2), rgba(219, 39, 119, 0.14));
   }
 
   .bb-well-jade-dragon {
-    background-image:
-      radial-gradient(circle at 20% 25%, rgba(16, 185, 129, 0.22), transparent 50%),
-      radial-gradient(circle at 80% 75%, rgba(6, 182, 212, 0.2), transparent 52%);
+    background-image: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(6, 182, 212, 0.14));
   }
 
   .bb-well-arcane-clockwork {
-    background-image:
-      radial-gradient(circle at 50% 50%, rgba(245, 158, 11, 0.16) 0%, rgba(109, 40, 217, 0.18) 44%, transparent 72%);
+    background-image: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(109, 40, 217, 0.14));
   }
 
   .bb-well-supernova-core {
-    background-image:
-      radial-gradient(circle at 50% 50%, rgba(244, 63, 94, 0.24) 0%, rgba(14, 165, 233, 0.2) 48%, transparent 74%);
+    background-image: linear-gradient(135deg, rgba(244, 63, 94, 0.2), rgba(14, 165, 233, 0.16));
   }
 
   .bb-well-astral-sovereign {
-    background-image:
-      radial-gradient(circle at 20% 20%, rgba(250, 204, 21, 0.22), transparent 48%),
-      radial-gradient(circle at 80% 25%, rgba(16, 185, 129, 0.22), transparent 48%),
-      radial-gradient(circle at 50% 82%, rgba(168, 85, 247, 0.24), transparent 54%);
+    background-image: linear-gradient(135deg, rgba(250, 204, 21, 0.18), rgba(168, 85, 247, 0.18));
   }
 
-  /* Block Blast per-stage block material shaders */
+  /* Block Blast per-stage block material finishes (strictly 2-stop sRGB linear-gradients & border geometry — 0 Skia shader recompiles) */
   .bb-tile-timber::before {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      150deg,
-      rgba(255, 255, 255, 0.34) 0%,
-      rgba(255, 255, 255, 0.08) 44%,
-      transparent 45%
-    );
+    background: linear-gradient(150deg, rgba(255, 255, 255, 0.34), transparent);
     pointer-events: none;
   }
 
@@ -879,12 +699,7 @@ dialog::backdrop {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      130deg,
-      rgba(255, 255, 255, 0.5) 0% 38%,
-      rgba(224, 242, 254, 0.08) 39% 68%,
-      rgba(255, 255, 255, 0.28) 100%
-    );
+    background: linear-gradient(130deg, rgba(255, 255, 255, 0.46), rgba(224, 242, 254, 0.06));
     pointer-events: none;
   }
 
@@ -893,7 +708,7 @@ dialog::backdrop {
     position: absolute;
     inset: 2px;
     border-radius: 3px;
-    border: 1px solid rgba(224, 242, 254, 0.38);
+    border: 1px solid rgba(224, 242, 254, 0.4);
     pointer-events: none;
   }
 
@@ -905,11 +720,7 @@ dialog::backdrop {
     width: 58%;
     height: 30%;
     border-radius: 999px;
-    background: linear-gradient(
-      to bottom,
-      rgba(255, 255, 255, 0.68),
-      rgba(255, 255, 255, 0.08)
-    );
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.64), rgba(255, 255, 255, 0.06));
     transform: rotate(-14deg);
     pointer-events: none;
   }
@@ -917,9 +728,9 @@ dialog::backdrop {
   .bb-tile-sakura::after {
     content: "";
     position: absolute;
-    inset: 0;
+    inset: 2px;
     border-radius: inherit;
-    box-shadow: inset 0 0 6px rgba(255, 228, 242, 0.36);
+    border: 1px solid rgba(255, 228, 242, 0.36);
     pointer-events: none;
   }
 
@@ -927,9 +738,7 @@ dialog::backdrop {
     content: "";
     position: absolute;
     inset: 0;
-    background:
-      linear-gradient(135deg, rgba(255, 255, 255, 0.44) 0% 24%, transparent 25%),
-      linear-gradient(315deg, rgba(0, 0, 0, 0.24) 0% 24%, transparent 25%);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.42), rgba(0, 0, 0, 0.2));
     pointer-events: none;
   }
 
@@ -938,13 +747,8 @@ dialog::backdrop {
     position: absolute;
     inset: 22%;
     border-radius: 3px;
-    border: 1px solid rgba(254, 249, 195, 0.58);
-    background: linear-gradient(
-      145deg,
-      rgba(255, 255, 255, 0.34),
-      rgba(255, 255, 255, 0.04)
-    );
-    box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.45);
+    border: 1px solid rgba(254, 249, 195, 0.6);
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.34), transparent);
     pointer-events: none;
   }
 
@@ -952,34 +756,21 @@ dialog::backdrop {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      125deg,
-      rgba(255, 255, 255, 0.48) 0%,
-      rgba(199, 210, 254, 0.16) 46%,
-      rgba(34, 211, 238, 0.28) 100%
-    );
+    background: linear-gradient(125deg, rgba(255, 255, 255, 0.46), rgba(34, 211, 238, 0.24));
     pointer-events: none;
   }
 
   .bb-tile-celestial::after {
     content: "";
     position: absolute;
-    top: 16%;
-    right: 16%;
-    width: 28%;
-    height: 28%;
+    top: 18%;
+    right: 18%;
+    width: 22%;
+    height: 22%;
     background: #fef3c7;
-    clip-path: polygon(
-      50% 0%,
-      64% 36%,
-      100% 50%,
-      64% 64%,
-      50% 100%,
-      36% 64%,
-      0% 50%,
-      36% 36%
-    );
-    opacity: 0.92;
+    border-radius: 2px;
+    transform: rotate(45deg);
+    opacity: 0.9;
     pointer-events: none;
   }
 
@@ -987,12 +778,7 @@ dialog::backdrop {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      145deg var(--in-oklab),
-      rgba(255, 237, 213, 0.52) 0%,
-      rgba(251, 146, 60, 0.14) 45%,
-      rgba(159, 18, 57, 0.34) 100%
-    );
+    background: linear-gradient(145deg, rgba(255, 237, 213, 0.48), rgba(159, 18, 57, 0.3));
     pointer-events: none;
   }
 
@@ -1001,8 +787,7 @@ dialog::backdrop {
     position: absolute;
     inset: 2px;
     border-radius: 3px;
-    border: 1px solid rgba(254, 215, 170, 0.48);
-    box-shadow: inset 0 0 8px rgba(251, 146, 60, 0.35);
+    border: 1px solid rgba(254, 215, 170, 0.52);
     pointer-events: none;
   }
 
@@ -1010,9 +795,7 @@ dialog::backdrop {
     content: "";
     position: absolute;
     inset: 0;
-    background:
-      linear-gradient(135deg, rgba(255, 255, 255, 0.5) 0% 34%, transparent 35%),
-      linear-gradient(315deg, rgba(6, 78, 59, 0.32) 0% 30%, transparent 31%);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.46), rgba(6, 78, 59, 0.26));
     pointer-events: none;
   }
 
@@ -1030,13 +813,7 @@ dialog::backdrop {
     content: "";
     position: absolute;
     inset: 0;
-    background:
-      repeating-linear-gradient(
-        0deg,
-        rgba(255, 255, 255, 0.14) 0 2px,
-        transparent 2px 5px
-      ),
-      linear-gradient(135deg, rgba(236, 254, 255, 0.42), transparent 56%);
+    background: linear-gradient(135deg, rgba(236, 254, 255, 0.44), rgba(244, 114, 182, 0.16));
     pointer-events: none;
   }
 
@@ -1045,8 +822,7 @@ dialog::backdrop {
     position: absolute;
     inset: 2px;
     border-radius: 3px;
-    border: 1px solid rgba(165, 243, 252, 0.65);
-    box-shadow: inset 0 0 7px rgba(244, 114, 182, 0.42);
+    border: 1px solid rgba(165, 243, 252, 0.68);
     pointer-events: none;
   }
 
@@ -1054,12 +830,7 @@ dialog::backdrop {
     content: "";
     position: absolute;
     inset: 0;
-    background: radial-gradient(
-      circle at 28% 28%,
-      rgba(255, 247, 237, 0.56) 0%,
-      rgba(251, 146, 60, 0.14) 42%,
-      rgba(15, 7, 32, 0.38) 100%
-    );
+    background: linear-gradient(135deg, rgba(255, 247, 237, 0.48), rgba(15, 7, 32, 0.32));
     pointer-events: none;
   }
 
@@ -1069,7 +840,6 @@ dialog::backdrop {
     inset: 18%;
     border-radius: 999px;
     border: 1.5px solid rgba(253, 186, 116, 0.72);
-    box-shadow: 0 0 6px rgba(251, 146, 60, 0.5);
     pointer-events: none;
   }
 
@@ -1077,30 +847,17 @@ dialog::backdrop {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      130deg var(--in-oklch),
-      rgba(255, 255, 255, 0.6) 0%,
-      rgba(103, 232, 249, 0.28) 45%,
-      rgba(232, 121, 249, 0.34) 100%
-    );
+    background: linear-gradient(130deg, rgba(255, 255, 255, 0.56), rgba(232, 121, 249, 0.3));
     pointer-events: none;
   }
 
   .bb-tile-prism-eternal::after {
     content: "";
     position: absolute;
-    inset: 18%;
+    inset: 26%;
     background: linear-gradient(135deg, #ffffff, #fef08a);
-    clip-path: polygon(
-      50% 0%,
-      68% 32%,
-      100% 50%,
-      68% 68%,
-      50% 100%,
-      32% 68%,
-      0% 50%,
-      32% 32%
-    );
+    border-radius: 2px;
+    transform: rotate(45deg);
     opacity: 0.9;
     pointer-events: none;
   }
@@ -1111,7 +868,7 @@ dialog::backdrop {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(135deg var(--in-oklab), rgba(255, 255, 255, 0.56) 0% 34%, transparent 36%, rgba(103, 232, 249, 0.26) 100%);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.5), rgba(103, 232, 249, 0.22));
     pointer-events: none;
   }
 
@@ -1132,9 +889,7 @@ dialog::backdrop {
     content: "";
     position: absolute;
     inset: 0;
-    background:
-      linear-gradient(135deg, rgba(255, 255, 255, 0.5) 0% 26%, transparent 28%),
-      linear-gradient(315deg, rgba(0, 0, 0, 0.28) 0% 26%, transparent 28%);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.46), rgba(0, 0, 0, 0.24));
     pointer-events: none;
   }
 
@@ -1146,7 +901,6 @@ dialog::backdrop {
     inset: 20%;
     border-radius: 2px;
     border: 1.2px solid rgba(254, 243, 199, 0.68);
-    box-shadow: inset 0 0 6px rgba(254, 240, 138, 0.35);
     pointer-events: none;
   }
 
@@ -1157,12 +911,7 @@ dialog::backdrop {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      130deg var(--in-oklch),
-      rgba(255, 255, 255, 0.64) 0%,
-      rgba(254, 240, 138, 0.24) 44%,
-      rgba(192, 132, 252, 0.34) 100%
-    );
+    background: linear-gradient(130deg, rgba(255, 255, 255, 0.58), rgba(192, 132, 252, 0.28));
     pointer-events: none;
   }
 
@@ -1172,18 +921,10 @@ dialog::backdrop {
   .bb-tile-astral-sovereign::after {
     content: "";
     position: absolute;
-    inset: 17%;
+    inset: 26%;
     background: linear-gradient(135deg, #ffffff, #fef08a);
-    clip-path: polygon(
-      50% 0%,
-      65% 35%,
-      100% 50%,
-      65% 65%,
-      50% 100%,
-      35% 65%,
-      0% 50%,
-      35% 35%
-    );
+    border-radius: 2px;
+    transform: rotate(45deg);
     opacity: 0.92;
     pointer-events: none;
   }
@@ -1306,27 +1047,15 @@ dialog::backdrop {
 @keyframes bb-particle-fly {
   0% {
     opacity: 0.95;
-    transform: translate3d(-50%, -50%, 0) rotate(0deg) scale(1);
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
   }
-  20% {
+  22% {
     opacity: 1;
-    transform: translate3d(
-        calc(-50% + var(--bb-dx, 0px) * 0.38),
-        calc(-50% + var(--bb-dy, 0px) * 0.38),
-        0
-      )
-      rotate(calc(var(--bb-rot, 0deg) * 0.35))
-      scale(1.1);
+    transform: translate3d(26px, 0, 0) rotate(65deg) scale(1.1);
   }
   100% {
     opacity: 0;
-    transform: translate3d(
-        calc(-50% + var(--bb-dx, 0px)),
-        calc(-50% + var(--bb-dy, 0px)),
-        0
-      )
-      rotate(var(--bb-rot, 0deg))
-      scale(0.35);
+    transform: translate3d(66px, 0, 0) rotate(185deg) scale(0.3);
   }
 }
 
@@ -1469,20 +1198,14 @@ dialog::backdrop {
 @keyframes bb-score-spark {
   0% {
     opacity: 0;
-    transform: translate3d(-50%, -50%, 0) scale(0.35) rotate(0deg);
+    transform: translate3d(0, 0, 0) scale(0.35) rotate(0deg);
   }
   22% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: translate3d(
-        calc(-50% + var(--bb-dx, 0px)),
-        calc(-50% + var(--bb-dy, 0px)),
-        0
-      )
-      scale(0.15)
-      rotate(140deg);
+    transform: translate3d(44px, 0, 0) scale(0.15) rotate(140deg);
   }
 }
 
@@ -1525,7 +1248,7 @@ dialog::backdrop {
   }
   50% {
     opacity: 0.92;
-    transform: translate3d(var(--bb-mx, 4px), var(--bb-my, -9px), 0) scale(1.18);
+    transform: translate3d(5px, -9px, 0) scale(1.18);
   }
 }
 
@@ -1564,126 +1287,81 @@ dialog::backdrop {
   }
   100% {
     opacity: 0;
-    transform: translate3d(var(--bb-bg-drift-x, 16px), -140px, 0) scale(1.1);
+    transform: translate3d(16px, -140px, 0) scale(1.1);
   }
 }
 
 @keyframes bb-vfx-ember-rise {
   0% {
     opacity: 0.98;
-    transform: translate3d(-50%, -50%, 0) scale(1.15) rotate(0deg);
+    transform: translate3d(0, 0, 0) scale(1.15) rotate(0deg);
   }
   65% {
     opacity: 0.85;
   }
   100% {
     opacity: 0;
-    transform: translate3d(
-        calc(-50% + var(--bb-dx, 0px) * 0.72),
-        calc(-50% + var(--bb-dy, 0px) - 38px),
-        0
-      )
-      scale(0.18)
-      rotate(var(--bb-rot, 120deg));
+    transform: translate3d(58px, -22px, 0) scale(0.18) rotate(120deg);
   }
 }
 
 @keyframes bb-vfx-frost-shatter {
   0% {
     opacity: 1;
-    transform: translate3d(-50%, -50%, 0) scale(0.55) rotate(0deg);
+    transform: translate3d(0, 0, 0) scale(0.55) rotate(0deg);
   }
   30% {
     opacity: 0.96;
-    transform: translate3d(
-        calc(-50% + var(--bb-dx, 0px) * 0.45),
-        calc(-50% + var(--bb-dy, 0px) * 0.45),
-        0
-      )
-      scale(1.18)
-      rotate(60deg);
+    transform: translate3d(30px, 0, 0) scale(1.18) rotate(60deg);
   }
   100% {
     opacity: 0;
-    transform: translate3d(
-        calc(-50% + var(--bb-dx, 0px)),
-        calc(-50% + var(--bb-dy, 0px)),
-        0
-      )
-      scale(0.2)
-      rotate(var(--bb-rot, 180deg));
+    transform: translate3d(68px, 0, 0) scale(0.2) rotate(180deg);
   }
 }
 
 @keyframes bb-vfx-blossom-drift {
   0% {
     opacity: 0.96;
-    transform: translate3d(-50%, -50%, 0) scale(0.75) rotate(0deg);
+    transform: translate3d(0, 0, 0) scale(0.75) rotate(0deg);
   }
   45% {
     opacity: 0.92;
-    transform: translate3d(
-        calc(-50% + var(--bb-dx, 0px) * 0.55 + 10px),
-        calc(-50% + var(--bb-dy, 0px) * 0.42 - 8px),
-        0
-      )
-      scale(1.08)
-      rotate(120deg);
+    transform: translate3d(36px, -8px, 0) scale(1.08) rotate(120deg);
   }
   100% {
     opacity: 0;
-    transform: translate3d(
-        calc(-50% + var(--bb-dx, 0px) * 1.15),
-        calc(-50% + var(--bb-dy, 0px) + 18px),
-        0
-      )
-      scale(0.35)
-      rotate(var(--bb-rot, 280deg));
+    transform: translate3d(74px, 14px, 0) scale(0.35) rotate(260deg);
   }
 }
 
 @keyframes bb-vfx-royal-gleam {
   0% {
     opacity: 0.98;
-    transform: translate3d(-50%, -50%, 0) scale(0.4) rotate(0deg);
+    transform: translate3d(0, 0, 0) scale(0.4) rotate(0deg);
   }
   26% {
     opacity: 1;
-    transform: translate3d(
-        calc(-50% + var(--bb-dx, 0px) * 0.32),
-        calc(-50% + var(--bb-dy, 0px) * 0.32),
-        0
-      )
-      scale(1.32)
-      rotate(45deg);
+    transform: translate3d(22px, 0, 0) scale(1.32) rotate(45deg);
   }
   100% {
     opacity: 0;
-    transform: translate3d(
-        calc(-50% + var(--bb-dx, 0px)),
-        calc(-50% + var(--bb-dy, 0px)),
-        0
-      )
-      scale(0.14)
-      rotate(var(--bb-rot, 135deg));
+    transform: translate3d(64px, 0, 0) scale(0.14) rotate(135deg);
   }
 }
 
 @keyframes bb-vfx-slash-arc {
   0% {
     opacity: 0;
-    transform: translate3d(-50%, -50%, 0) rotate(var(--bb-slash-deg, -28deg)) scaleX(0.08)
-      scaleY(0.5);
+    transform: scaleX(0.08) scaleY(0.5);
   }
   24% {
     opacity: 1;
-    transform: translate3d(-50%, -50%, 0) rotate(var(--bb-slash-deg, -28deg)) scaleX(1.12)
-      scaleY(1.15);
+    transform: scaleX(1.12) scaleY(1.15);
   }
   100% {
     opacity: 0;
-    transform: translate3d(-50%, -50%, 0) rotate(var(--bb-slash-deg, -28deg)) scaleX(1.3)
-      scaleY(0.2);
+    transform: scaleX(1.3) scaleY(0.2);
   }
 }
 

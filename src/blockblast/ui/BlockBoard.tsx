@@ -73,34 +73,21 @@ export interface BlockBoardProps {
   onBoardPointerLeave?: () => void;
 }
 
-type ParticleStyleVars = CSSProperties &
-  Record<'--bb-dx' | '--bb-dy' | '--bb-rot', string>;
-
-type SlashStyleVars = CSSProperties & Record<'--bb-slash-deg', string>;
-
-const STAR_CLIP_PATH =
-  'polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%)';
-const HEX_CLIP_PATH =
-  'polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%)';
-const ROYAL_STAR_CLIP_PATH =
-  'polygon(50% 0%, 61% 27%, 88% 12%, 73% 39%, 100% 50%, 73% 61%, 88% 88%, 61% 73%, 50% 100%, 39% 73%, 12% 88%, 27% 61%, 0% 50%, 27% 39%, 12% 12%, 39% 27%)';
-const BLADE_SHARD_CLIP_PATH = 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)';
-
 function getElementalParticleMeta(
   vfxStyle: StageVfxStyle,
   isStar: boolean,
-): { animClass: string; clipPath?: string; borderRadius?: string } {
+): { animClass: string; borderRadius?: string } {
+  // Use simple rounded/diamond geometry instead of polygon clip-paths so burst particles never stall Skia rasterization
   switch (vfxStyle) {
     case 'ember':
       return {
         animClass: 'bb-vfx-ember-rise',
-        clipPath: isStar ? STAR_CLIP_PATH : undefined,
-        borderRadius: isStar ? undefined : '999px',
+        borderRadius: isStar ? '2px' : '999px',
       };
     case 'frost':
       return {
         animClass: 'bb-vfx-frost-shatter',
-        clipPath: isStar ? STAR_CLIP_PATH : HEX_CLIP_PATH,
+        borderRadius: '2px',
       };
     case 'blossom':
       return {
@@ -110,18 +97,18 @@ function getElementalParticleMeta(
     case 'royal':
       return {
         animClass: 'bb-vfx-royal-gleam',
-        clipPath: isStar ? ROYAL_STAR_CLIP_PATH : BLADE_SHARD_CLIP_PATH,
+        borderRadius: '2px',
       };
     case 'slash':
       return {
         animClass: 'bb-particle-fly',
-        clipPath: BLADE_SHARD_CLIP_PATH,
+        borderRadius: '1px',
       };
     case 'cosmic':
     default:
       return {
         animClass: 'bb-particle-fly',
-        clipPath: isStar ? STAR_CLIP_PATH : BLADE_SHARD_CLIP_PATH,
+        borderRadius: isStar ? '2px' : '999px',
       };
   }
 }
@@ -142,30 +129,26 @@ const CALLOUT_TIER_STYLES: Record<
 > = {
   multi: {
     boxClass:
-      'border-sky-200/90 bg-gradient-to-b from-sky-500/95 via-blue-600/95 to-indigo-800/95 shadow-[0_10px_28px_rgba(14,165,233,0.5),0_0_20px_rgba(56,189,248,0.45)]',
-    titleClass:
-      'text-sm text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)] sm:text-lg',
+      'border-sky-200/90 bg-[linear-gradient(180deg,#0284c7,#1e3a8a)] shadow-lg',
+    titleClass: 'text-sm text-white sm:text-lg',
     subtitleClass: 'text-sky-100',
   },
   combo: {
     boxClass:
-      'border-amber-200/95 bg-gradient-to-b from-amber-500/95 via-orange-600/95 to-rose-700/95 shadow-[0_10px_30px_rgba(245,158,11,0.55),0_0_24px_rgba(251,191,36,0.55)]',
-    titleClass:
-      'text-sm text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)] sm:text-lg',
+      'border-amber-200/95 bg-[linear-gradient(180deg,#d97706,#9f1239)] shadow-lg',
+    titleClass: 'text-sm text-white sm:text-lg',
     subtitleClass: 'text-amber-100',
   },
   bomb: {
     boxClass:
-      'border-rose-200/95 bg-gradient-to-b from-rose-500/95 via-fuchsia-600/95 to-rose-900/95 shadow-[0_10px_30px_rgba(244,63,94,0.55),0_0_24px_rgba(251,113,133,0.55)]',
-    titleClass:
-      'text-sm text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)] sm:text-lg',
+      'border-rose-200/95 bg-[linear-gradient(180deg,#e11d48,#881337)] shadow-lg',
+    titleClass: 'text-sm text-white sm:text-lg',
     subtitleClass: 'text-rose-100',
   },
   allClear: {
     boxClass:
-      'border-yellow-200 bg-gradient-to-b from-amber-500 via-rose-600 to-violet-800 ring-2 ring-amber-100/75 shadow-[0_14px_40px_rgba(250,204,21,0.65),0_0_32px_rgba(244,114,182,0.55)]',
-    titleClass:
-      'text-base text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)] sm:text-xl',
+      'border-yellow-200 bg-[linear-gradient(180deg,#d97706,#6d28d9)] ring-2 ring-amber-100/75 shadow-lg',
+    titleClass: 'text-base text-white sm:text-xl',
     subtitleClass: 'text-yellow-100',
   },
 };
@@ -234,7 +217,7 @@ export const BlockBoard = memo(function BlockBoard({
 
   return (
     <div
-      className={`relative w-full max-w-[492px] lg:max-w-[min(492px,100%,max(264px,calc(100dvh_-_276px)))] rounded-3xl border-2 p-2 ring-1 ring-inset transition-colors duration-300 sm:p-2.5 ${
+      className={`relative w-full max-w-[492px] lg:max-w-[min(492px,100%,max(264px,calc(100dvh_-_276px)))] rounded-3xl border-2 p-2 ring-1 ring-inset sm:p-2.5 ${
         stageTheme.frameClass
       } ${stageTheme.frameRimClass} ${
         bombAiming ? 'ring-rose-300/20' : 'ring-white/10'
@@ -272,7 +255,7 @@ export const BlockBoard = memo(function BlockBoard({
 
       {/* Recessed 8x8 board well */}
       <div
-        className={`relative z-10 rounded-2xl border p-1 shadow-[inset_0_4px_12px_rgba(0,0,0,0.75)] transition-colors duration-300 sm:p-1.5 ${stageTheme.wellClass} ${stageTheme.wellAmbientClass}`}
+        className={`relative z-10 rounded-2xl border p-1 shadow-[inset_0_4px_12px_rgba(0,0,0,0.75)] sm:p-1.5 ${stageTheme.wellClass} ${stageTheme.wellAmbientClass}`}
       >
         <div className="relative">
           <StageBoardWatermark stageTheme={stageTheme} />
@@ -454,49 +437,51 @@ export const BlockBoard = memo(function BlockBoard({
 
               return (
                 <Fragment key={burst.id}>
-                  {/* Full-board supernova glow on All Clear */}
+                  {/* Full-board supernova glow on All Clear (2-stop linear, zero cold radial shader stall) */}
                   {burst.isAllClear && (
                     <div
                       className={`bb-allclear-supernova${motionFlagClass} absolute -inset-1 rounded-2xl`}
                       style={{
-                        background:
-                          vfxStyle === 'cosmic'
-                            ? `conic-gradient(from 0deg at 50% 50%, ${stageTheme.sweepColorHex}66, ${stageTheme.accentHex}55, #FFFFFF66, ${stageTheme.sweepColorHex}66)`
-                            : `radial-gradient(circle at 50% 50%, ${stageTheme.sweepColorHex}66 0%, ${stageTheme.accentHex}40 48%, transparent 78%)`,
-                        boxShadow: `inset 0 0 32px ${stageTheme.accentHex}88, 0 0 36px ${stageTheme.accentHex}55`,
+                        background: `linear-gradient(135deg, ${stageTheme.sweepColorHex}66, ${stageTheme.accentHex}22)`,
                       }}
                     />
                   )}
 
-                  {/* Katana / Crescent Slash overlay for slash-element stages */}
+                  {/* Katana / Crescent Slash overlay for slash-element stages (static rotated anchor -> compositor-only keyframes) */}
                   {vfxStyle === 'slash' && (hasLineClear || burst.isAllClear) && (
                     <>
                       <div
-                        className={`bb-vfx-slash-arc${motionFlagClass} absolute h-2.5 w-[112%] rounded-full`}
-                        style={
-                          {
-                            left: `${burst.xPct}%`,
-                            top: `${burst.yPct}%`,
-                            background: `linear-gradient(90deg, transparent 0%, ${stageTheme.accentHex}EE 22%, #FFFFFF 50%, ${stageTheme.sweepColorHex}EE 78%, transparent 100%)`,
-                            boxShadow: `0 0 22px ${stageTheme.accentHex}, 0 0 10px #FFFFFF`,
-                            '--bb-slash-deg': '-26deg',
-                          } as SlashStyleVars
-                        }
-                      />
+                        className="absolute h-2.5 w-[112%]"
+                        style={{
+                          left: `${burst.xPct}%`,
+                          top: `${burst.yPct}%`,
+                          transform: 'translate(-50%, -50%) rotate(-26deg)',
+                        }}
+                      >
+                        <div
+                          className={`bb-vfx-slash-arc${motionFlagClass} h-full w-full rounded-full`}
+                          style={{
+                            background: `linear-gradient(90deg, ${stageTheme.accentHex}EE, ${stageTheme.sweepColorHex}EE)`,
+                          }}
+                        />
+                      </div>
                       {burst.isAllClear && (
                         <div
-                          className={`bb-vfx-slash-arc${motionFlagClass} absolute h-2.5 w-[112%] rounded-full`}
-                          style={
-                            {
-                              left: '50%',
-                              top: '50%',
-                              background: `linear-gradient(90deg, transparent 0%, ${stageTheme.sweepColorHex}EE 22%, #FFFFFF 50%, ${stageTheme.accentHex}EE 78%, transparent 100%)`,
-                              boxShadow: `0 0 24px ${stageTheme.accentHex}`,
+                          className="absolute h-2.5 w-[112%]"
+                          style={{
+                            left: '50%',
+                            top: '50%',
+                            transform: 'translate(-50%, -50%) rotate(28deg)',
+                          }}
+                        >
+                          <div
+                            className={`bb-vfx-slash-arc${motionFlagClass} h-full w-full rounded-full`}
+                            style={{
+                              background: `linear-gradient(90deg, ${stageTheme.sweepColorHex}EE, ${stageTheme.accentHex}EE)`,
                               animationDelay: reducedMotion ? undefined : '80ms',
-                              '--bb-slash-deg': '28deg',
-                            } as SlashStyleVars
-                          }
-                        />
+                            }}
+                          />
+                        </div>
                       )}
                     </>
                   )}
@@ -513,12 +498,11 @@ export const BlockBoard = memo(function BlockBoard({
                           left: `${burst.xPct}%`,
                           top: `${burst.yPct}%`,
                           borderColor: stageTheme.sweepColorHex,
-                          boxShadow: `0 0 24px ${stageTheme.accentHex}, inset 0 0 18px ${stageTheme.sweepColorHex}88`,
                         }}
                       />
                     )}
 
-                  {/* Horizontal row sweep beams */}
+                  {/* Horizontal row sweep beams (2-stop linear, zero blur shadow) */}
                   {burst.clearedRows?.map((r) => (
                     <div
                       key={`${burst.id}-row-${r}`}
@@ -526,16 +510,12 @@ export const BlockBoard = memo(function BlockBoard({
                       style={{
                         top: `${((r + sweepOffsetPct) / BOARD_SIZE) * 100}%`,
                         height: `${(sweepHeightPct / BOARD_SIZE) * 100}%`,
-                        background:
-                          vfxStyle === 'frost'
-                            ? `linear-gradient(90deg, transparent 0%, ${stageTheme.accentHex}CC 16%, #ECFEFF 50%, ${stageTheme.sweepColorHex}CC 84%, transparent 100%)`
-                            : `linear-gradient(90deg, transparent 0%, ${stageTheme.sweepColorHex}CC 18%, #FFFFFFF2 50%, ${stageTheme.sweepColorHex}CC 82%, transparent 100%)`,
-                        boxShadow: `0 0 18px ${stageTheme.accentHex}`,
+                        background: `linear-gradient(90deg, ${stageTheme.sweepColorHex}DD, ${stageTheme.accentHex}CC)`,
                       }}
                     />
                   ))}
 
-                  {/* Vertical column sweep beams */}
+                  {/* Vertical column sweep beams (2-stop linear, zero blur shadow) */}
                   {burst.clearedCols?.map((c) => (
                     <div
                       key={`${burst.id}-col-${c}`}
@@ -543,11 +523,7 @@ export const BlockBoard = memo(function BlockBoard({
                       style={{
                         left: `${((c + sweepOffsetPct) / BOARD_SIZE) * 100}%`,
                         width: `${(sweepHeightPct / BOARD_SIZE) * 100}%`,
-                        background:
-                          vfxStyle === 'frost'
-                            ? `linear-gradient(180deg, transparent 0%, ${stageTheme.accentHex}CC 16%, #ECFEFF 50%, ${stageTheme.sweepColorHex}CC 84%, transparent 100%)`
-                            : `linear-gradient(180deg, transparent 0%, ${stageTheme.sweepColorHex}CC 18%, #FFFFFFF2 50%, ${stageTheme.sweepColorHex}CC 82%, transparent 100%)`,
-                        boxShadow: `0 0 18px ${stageTheme.accentHex}`,
+                        background: `linear-gradient(180deg, ${stageTheme.sweepColorHex}DD, ${stageTheme.accentHex}CC)`,
                       }}
                     />
                   ))}
@@ -607,28 +583,32 @@ export const BlockBoard = memo(function BlockBoard({
                     );
                   })}
 
-                  {/* Elemental flying particles (embers, frost crystals, petals, gold stars, shards, cosmic sparks) */}
-                  {burst.particles?.map((p) => {
+                  {/* Elemental flying particles (static angle wrapper + literal compositor-only keyframes — 0 main-thread Style recalc) */}
+                  {burst.particles?.map((p, idx) => {
                     const elemMeta = getElementalParticleMeta(vfxStyle, Boolean(p.star));
-                    const particleStyle: ParticleStyleVars = {
-                      left: `${p.originXPct ?? burst.xPct}%`,
-                      top: `${p.originYPct ?? burst.yPct}%`,
-                      width: `${p.sizePx}px`,
-                      height: `${p.sizePx}px`,
-                      backgroundColor: p.colorHex,
-                      clipPath: elemMeta.clipPath,
-                      borderRadius: elemMeta.borderRadius,
-                      '--bb-dx': `${p.dx}px`,
-                      '--bb-dy': `${p.dy}px`,
-                      '--bb-rot': `${p.rot}deg`,
-                    };
+                    const angleDeg = Math.round(Math.atan2(p.dy, p.dx) * (180 / Math.PI));
 
                     return (
                       <div
                         key={`${burst.id}-p-${p.id}`}
-                        className={`${elemMeta.animClass}${motionFlagClass} absolute`}
-                        style={particleStyle}
-                      />
+                        className="absolute"
+                        style={{
+                          left: `${p.originXPct ?? burst.xPct}%`,
+                          top: `${p.originYPct ?? burst.yPct}%`,
+                          transform: `translate(-50%, -50%) rotate(${angleDeg}deg)`,
+                        }}
+                      >
+                        <div
+                          className={`${elemMeta.animClass}${motionFlagClass}`}
+                          style={{
+                            width: `${p.sizePx}px`,
+                            height: `${p.sizePx}px`,
+                            backgroundColor: p.colorHex,
+                            borderRadius: elemMeta.borderRadius,
+                            animationDelay: reducedMotion ? undefined : `${(idx % 4) * 20}ms`,
+                          }}
+                        />
+                      </div>
                     );
                   })}
 
@@ -678,7 +658,7 @@ export const BlockBoard = memo(function BlockBoard({
                     <div
                       className={`bb-float-score${motionFlagClass} absolute z-40 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-black tracking-wide shadow-[0_6px_16px_rgba(0,0,0,0.65)] sm:text-sm ${
                         burst.kind === 'bomb'
-                          ? 'border-rose-200/90 bg-gradient-to-b from-rose-600/95 to-rose-800/95 text-white'
+                          ? 'border-rose-200/90 bg-[linear-gradient(180deg,#e11d48,#9f1239)] text-white'
                           : 'border-amber-200/85 bg-[#26140B]/95 text-amber-200'
                       }`}
                       style={{

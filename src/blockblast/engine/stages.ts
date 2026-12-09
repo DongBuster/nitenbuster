@@ -97,7 +97,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-[#784A2C]/45 bg-[#2D1B12]',
     cellOddClass: 'border-[#693F24]/45 bg-[#26160E]',
     traySlotClass:
-      'border-[#9C6338]/75 bg-gradient-to-b from-[#3C2315] to-[#24130B]',
+      'border-[#9C6338]/75 bg-[linear-gradient(180deg,#3C2315,#24130B)]',
     badgeClass: 'border-amber-400/45 bg-amber-950/80 text-amber-200',
     tileFinishClass: 'bb-tile-timber',
     colorOverrides: {
@@ -131,7 +131,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-sky-400/25 bg-[#112D46]',
     cellOddClass: 'border-sky-400/18 bg-[#0E253A]',
     traySlotClass:
-      'border-sky-400/50 bg-gradient-to-b from-[#13334F] to-[#0C2033]',
+      'border-sky-400/50 bg-[linear-gradient(180deg,#13334F,#0C2033)]',
     badgeClass: 'border-sky-400/50 bg-sky-950/85 text-sky-200',
     tileFinishClass: 'bb-tile-aurora',
   },
@@ -156,7 +156,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-pink-400/25 bg-[#351632]',
     cellOddClass: 'border-purple-400/20 bg-[#2C1129]',
     traySlotClass:
-      'border-pink-400/50 bg-gradient-to-b from-[#3C1937] to-[#240D22]',
+      'border-pink-400/50 bg-[linear-gradient(180deg,#3C1937,#240D22)]',
     badgeClass: 'border-pink-400/50 bg-pink-950/85 text-pink-200',
     tileFinishClass: 'bb-tile-sakura',
     colorOverrides: {
@@ -190,7 +190,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-yellow-400/25 bg-[#291D0D]',
     cellOddClass: 'border-amber-500/20 bg-[#21170A]',
     traySlotClass:
-      'border-yellow-400/55 bg-gradient-to-b from-[#37250D] to-[#1E1306]',
+      'border-yellow-400/55 bg-[linear-gradient(180deg,#37250D,#1E1306)]',
     badgeClass: 'border-yellow-300/60 bg-amber-950/90 text-yellow-200',
     tileFinishClass: 'bb-tile-royal',
     colorOverrides: {
@@ -231,7 +231,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-violet-400/25 bg-[#1D1543]',
     cellOddClass: 'border-cyan-400/18 bg-[#161036]',
     traySlotClass:
-      'border-violet-400/55 bg-gradient-to-b from-[#25184F] to-[#130C30]',
+      'border-violet-400/55 bg-[linear-gradient(180deg,#25184F,#130C30)]',
     badgeClass: 'border-violet-300/60 bg-violet-950/90 text-violet-100',
     tileFinishClass: 'bb-tile-celestial',
     colorOverrides: {
@@ -272,7 +272,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-orange-500/25 bg-[#2B100A]',
     cellOddClass: 'border-rose-500/20 bg-[#220B08]',
     traySlotClass:
-      'border-orange-400/55 bg-gradient-to-b from-[#3A140A] to-[#1E0905]',
+      'border-orange-400/55 bg-[linear-gradient(180deg,#3A140A,#1E0905)]',
     badgeClass: 'border-orange-400/65 bg-orange-950/90 text-orange-100',
     tileFinishClass: 'bb-tile-inferno',
     colorOverrides: {
@@ -313,7 +313,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-emerald-400/25 bg-[#0D3025]',
     cellOddClass: 'border-teal-400/20 bg-[#0A261D]',
     traySlotClass:
-      'border-emerald-400/55 bg-gradient-to-b from-[#113D2F] to-[#081F18]',
+      'border-emerald-400/55 bg-[linear-gradient(180deg,#113D2F,#081F18)]',
     badgeClass: 'border-emerald-300/65 bg-emerald-950/90 text-emerald-100',
     tileFinishClass: 'bb-tile-emerald-jade',
     colorOverrides: {
@@ -354,7 +354,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-cyan-400/25 bg-[#101B38]',
     cellOddClass: 'border-fuchsia-400/20 bg-[#0C142B]',
     traySlotClass:
-      'border-cyan-400/60 bg-gradient-to-b from-[#142245] to-[#091024]',
+      'border-cyan-400/60 bg-[linear-gradient(180deg,#142245,#091024)]',
     badgeClass: 'border-cyan-300/70 bg-slate-950/90 text-cyan-100',
     tileFinishClass: 'bb-tile-cyber-neon',
     colorOverrides: {
@@ -395,7 +395,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-violet-400/25 bg-[#190F2E]',
     cellOddClass: 'border-orange-400/20 bg-[#130B24]',
     traySlotClass:
-      'border-orange-400/60 bg-gradient-to-b from-[#23133D] to-[#10081F]',
+      'border-orange-400/60 bg-[linear-gradient(180deg,#23133D,#10081F)]',
     badgeClass: 'border-orange-300/75 bg-violet-950/95 text-amber-100',
     tileFinishClass: 'bb-tile-eclipse',
     colorOverrides: {
@@ -436,7 +436,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-fuchsia-300/30 bg-[#211547]',
     cellOddClass: 'border-cyan-300/25 bg-[#191038]',
     traySlotClass:
-      'border-yellow-300/65 bg-gradient-to-b from-[#2E1B5E] to-[#140B2E]',
+      'border-yellow-300/65 bg-[linear-gradient(180deg,#2E1B5E,#140B2E)]',
     badgeClass: 'border-yellow-200/80 bg-fuchsia-950/95 text-yellow-100',
     tileFinishClass: 'bb-tile-prism-eternal',
     colorOverrides: {
@@ -477,7 +477,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-sky-400/25 bg-[#0A2542]',
     cellOddClass: 'border-teal-400/20 bg-[#071D36]',
     traySlotClass:
-      'border-sky-400/60 bg-gradient-to-b from-[#0C2F52] to-[#051629]',
+      'border-sky-400/60 bg-[linear-gradient(180deg,#0C2F52,#051629)]',
     badgeClass: 'border-teal-300/75 bg-sky-950/95 text-cyan-100',
     tileFinishClass: 'bb-tile-abyss-ocean',
     colorOverrides: {
@@ -518,7 +518,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-amber-400/25 bg-[#2E210D]',
     cellOddClass: 'border-blue-400/20 bg-[#241A0B]',
     traySlotClass:
-      'border-amber-300/60 bg-gradient-to-b from-[#3B2A0F] to-[#1D1406]',
+      'border-amber-300/60 bg-[linear-gradient(180deg,#3B2A0F,#1D1406)]',
     badgeClass: 'border-amber-300/80 bg-amber-950/95 text-amber-100',
     tileFinishClass: 'bb-tile-golden-pharaoh',
     colorOverrides: {
@@ -559,7 +559,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-rose-400/25 bg-[#360E16]',
     cellOddClass: 'border-amber-400/20 bg-[#2A0A11]',
     traySlotClass:
-      'border-rose-400/60 bg-gradient-to-b from-[#45111C] to-[#21070C]',
+      'border-rose-400/60 bg-[linear-gradient(180deg,#45111C,#21070C)]',
     badgeClass: 'border-rose-300/80 bg-rose-950/95 text-rose-100',
     tileFinishClass: 'bb-tile-crimson-samurai',
     colorOverrides: {
@@ -600,7 +600,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-sky-300/25 bg-[#19284C]',
     cellOddClass: 'border-violet-300/20 bg-[#14203F]',
     traySlotClass:
-      'border-sky-300/65 bg-gradient-to-b from-[#203361] to-[#101A34]',
+      'border-sky-300/65 bg-[linear-gradient(180deg,#203361,#101A34)]',
     badgeClass: 'border-sky-200/80 bg-indigo-950/95 text-sky-100',
     tileFinishClass: 'bb-tile-frost-valkyrie',
     colorOverrides: {
@@ -641,7 +641,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-orange-400/30 bg-[#3C1709]',
     cellOddClass: 'border-yellow-400/25 bg-[#301207]',
     traySlotClass:
-      'border-amber-300/70 bg-gradient-to-b from-[#4E1E0B] to-[#260D04]',
+      'border-amber-300/70 bg-[linear-gradient(180deg,#4E1E0B,#260D04)]',
     badgeClass: 'border-yellow-200/85 bg-orange-950/95 text-yellow-100',
     tileFinishClass: 'bb-tile-solar-phoenix',
     colorOverrides: {
@@ -682,7 +682,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-purple-400/28 bg-[#22103E]',
     cellOddClass: 'border-pink-400/22 bg-[#1A0C32]',
     traySlotClass:
-      'border-purple-400/65 bg-gradient-to-b from-[#2D1452] to-[#130728]',
+      'border-purple-400/65 bg-[linear-gradient(180deg,#2D1452,#130728)]',
     badgeClass: 'border-purple-300/80 bg-purple-950/95 text-fuchsia-100',
     tileFinishClass: 'bb-tile-void-nebula',
     colorOverrides: {
@@ -723,7 +723,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-emerald-400/28 bg-[#0C3B31]',
     cellOddClass: 'border-cyan-400/22 bg-[#092E27]',
     traySlotClass:
-      'border-emerald-300/65 bg-gradient-to-b from-[#104A3D] to-[#06241D]',
+      'border-emerald-300/65 bg-[linear-gradient(180deg,#104A3D,#06241D)]',
     badgeClass: 'border-emerald-300/85 bg-emerald-950/95 text-emerald-100',
     tileFinishClass: 'bb-tile-jade-dragon',
     colorOverrides: {
@@ -764,7 +764,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-amber-400/28 bg-[#2E2012]',
     cellOddClass: 'border-violet-400/22 bg-[#23180F]',
     traySlotClass:
-      'border-amber-400/65 bg-gradient-to-b from-[#3B2916] to-[#1B1209]',
+      'border-amber-400/65 bg-[linear-gradient(180deg,#3B2916,#1B1209)]',
     badgeClass: 'border-amber-300/85 bg-stone-950/95 text-amber-100',
     tileFinishClass: 'bb-tile-arcane-clockwork',
     colorOverrides: {
@@ -805,7 +805,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-rose-400/30 bg-[#2C0F33]',
     cellOddClass: 'border-cyan-400/24 bg-[#220C29]',
     traySlotClass:
-      'border-rose-300/70 bg-gradient-to-b from-[#3B1342] to-[#1A071E]',
+      'border-rose-300/70 bg-[linear-gradient(180deg,#3B1342,#1A071E)]',
     badgeClass: 'border-rose-300/90 bg-rose-950/95 text-cyan-100',
     tileFinishClass: 'bb-tile-supernova-core',
     colorOverrides: {
@@ -846,7 +846,7 @@ export const STAGE_THEMES: readonly BoardStageTheme[] = [
     cellEvenClass: 'border-yellow-200/32 bg-[#142D35]',
     cellOddClass: 'border-emerald-300/26 bg-[#0F242B]',
     traySlotClass:
-      'border-yellow-200/75 bg-gradient-to-b from-[#1D3E47] to-[#0B1C22]',
+      'border-yellow-200/75 bg-[linear-gradient(180deg,#1D3E47,#0B1C22)]',
     badgeClass: 'border-yellow-200/90 bg-emerald-950/95 text-yellow-100',
     tileFinishClass: 'bb-tile-astral-sovereign',
     colorOverrides: {

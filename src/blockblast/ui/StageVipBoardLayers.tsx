@@ -1,5 +1,5 @@
 import { memo, type CSSProperties, type ReactNode } from 'react';
-import type { BoardStageTheme, StageVfxStyle } from '../engine/stages.ts';
+import type { BoardStageTheme } from '../engine/stages.ts';
 
 interface StageBoardVipFrameProps {
   stageTheme: BoardStageTheme;
@@ -10,46 +10,25 @@ interface StageBoardWatermarkProps {
   stageTheme: BoardStageTheme;
 }
 
-type MoteStyleVars = CSSProperties &
-  Record<'--bb-mx' | '--bb-my' | '--bb-mote-dur', string>;
-
 const MOTE_SLOTS: readonly {
   readonly id: string;
   readonly pos: string;
-  readonly mx: string;
-  readonly my: string;
+  readonly flipX: boolean;
   readonly dur: string;
   readonly delay: string;
   readonly sizePx: number;
 }[] = [
-  { id: 'm1', pos: '-left-2 top-[18%]', mx: '-5px', my: '-10px', dur: '4.4s', delay: '0s', sizePx: 7 },
-  { id: 'm2', pos: '-right-2 top-[24%]', mx: '5px', my: '-9px', dur: '5.1s', delay: '0.6s', sizePx: 8 },
-  { id: 'm3', pos: '-left-2.5 bottom-[24%]', mx: '-4px', my: '-11px', dur: '4.9s', delay: '1.2s', sizePx: 6 },
-  { id: 'm4', pos: '-right-2.5 bottom-[18%]', mx: '6px', my: '-10px', dur: '5.5s', delay: '1.8s', sizePx: 7 },
-  { id: 'm5', pos: 'left-[22%] -top-2', mx: '4px', my: '-8px', dur: '4.7s', delay: '0.9s', sizePx: 6 },
-  { id: 'm6', pos: 'right-[22%] -bottom-2', mx: '-4px', my: '-8px', dur: '5.3s', delay: '1.5s', sizePx: 7 },
-  { id: 'm7', pos: 'right-[20%] -top-2', mx: '5px', my: '-9px', dur: '4.2s', delay: '2.1s', sizePx: 8 },
-  { id: 'm8', pos: 'left-[20%] -bottom-2', mx: '-5px', my: '-7px', dur: '5.0s', delay: '2.4s', sizePx: 6 },
-  { id: 'm9', pos: '-left-2.5 top-[50%]', mx: '-6px', my: '-8px', dur: '4.6s', delay: '0.4s', sizePx: 7 },
-  { id: 'm10', pos: '-right-2.5 top-[50%]', mx: '6px', my: '-8px', dur: '4.8s', delay: '1.6s', sizePx: 7 },
+  { id: 'm1', pos: '-left-2 top-[18%]', flipX: true, dur: '4.4s', delay: '0s', sizePx: 7 },
+  { id: 'm2', pos: '-right-2 top-[24%]', flipX: false, dur: '5.1s', delay: '0.6s', sizePx: 8 },
+  { id: 'm3', pos: '-left-2.5 bottom-[24%]', flipX: true, dur: '4.9s', delay: '1.2s', sizePx: 6 },
+  { id: 'm4', pos: '-right-2.5 bottom-[18%]', flipX: false, dur: '5.5s', delay: '1.8s', sizePx: 7 },
+  { id: 'm5', pos: 'left-[22%] -top-2', flipX: false, dur: '4.7s', delay: '0.9s', sizePx: 6 },
+  { id: 'm6', pos: 'right-[22%] -bottom-2', flipX: true, dur: '5.3s', delay: '1.5s', sizePx: 7 },
+  { id: 'm7', pos: 'right-[20%] -top-2', flipX: false, dur: '4.2s', delay: '2.1s', sizePx: 8 },
+  { id: 'm8', pos: 'left-[20%] -bottom-2', flipX: true, dur: '5.0s', delay: '2.4s', sizePx: 6 },
+  { id: 'm9', pos: '-left-2.5 top-[50%]', flipX: true, dur: '4.6s', delay: '0.4s', sizePx: 7 },
+  { id: 'm10', pos: '-right-2.5 top-[50%]', flipX: false, dur: '4.8s', delay: '1.6s', sizePx: 7 },
 ];
-
-function getMoteClipPath(vfxStyle: StageVfxStyle): string | undefined {
-  switch (vfxStyle) {
-    case 'frost':
-      return 'polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%)';
-    case 'royal':
-    case 'cosmic':
-      return 'polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%)';
-    case 'slash':
-      return 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)';
-    case 'blossom':
-      return 'ellipse(46% 36% at 50% 50%)';
-    case 'ember':
-    default:
-      return undefined;
-  }
-}
 
 function renderSidePillarSvg(
   accentHex: string,
@@ -108,17 +87,16 @@ export const StageBoardVipFrame = memo(function StageBoardVipFrame({
   stageTheme,
   reducedMotion,
 }: StageBoardVipFrameProps) {
-  const { tier, vipTier, accentHex, sweepColorHex, vfxStyle } = stageTheme;
+  const { tier, vipTier, accentHex, sweepColorHex } = stageTheme;
   if (tier < 2) return null;
 
   const motionFlagClass = reducedMotion ? ' bb-no-motion' : '';
-  const moteClip = getMoteClipPath(vfxStyle);
   const moteCount =
     vipTier >= 5 ? 10 : vipTier >= 4 ? 8 : vipTier >= 3 ? 4 : 0;
   const conicDurationSec =
     vipTier >= 5 ? '3.8s' : vipTier >= 4 ? '4.8s' : vipTier >= 3 ? '6.2s' : '9.2s';
   const conicOpacity =
-    vipTier >= 5 ? 1 : vipTier >= 4 ? 0.94 : vipTier >= 3 ? 0.85 : 0.62;
+    vipTier >= 5 ? 0.95 : vipTier >= 4 ? 0.88 : vipTier >= 3 ? 0.8 : 0.6;
 
   return (
     <div
@@ -127,7 +105,7 @@ export const StageBoardVipFrame = memo(function StageBoardVipFrame({
     >
       {/* Stage 2+: Escalating luminous inner bevel rim */}
       <div
-        className="absolute inset-[3px] z-[5] rounded-[20px] border transition-colors duration-300"
+        className="absolute inset-[3px] z-[5] rounded-[20px] border"
         style={{
           borderColor: `${sweepColorHex}${vipTier >= 4 ? '88' : vipTier >= 2 ? '66' : '40'}`,
           boxShadow: `inset 0 0 ${8 + tier}px ${accentHex}${vipTier >= 4 ? '55' : vipTier >= 2 ? '3D' : '26'}`,
@@ -156,7 +134,7 @@ export const StageBoardVipFrame = memo(function StageBoardVipFrame({
         </>
       )}
 
-      {/* Stage 4+ (VIP Tier 2+): GPU-compositor rotating conic light-trace border (accelerates & intensifies with tier) */}
+      {/* Stage 4+ (VIP Tier 2+): Rotating 2-stop linear light-trace border (avoids cold conic-gradient shader compile) */}
       {vipTier >= 2 && (
         <div
           className="bb-vip-conic-mask absolute -inset-[2px] z-[15] overflow-hidden rounded-[25px]"
@@ -166,22 +144,19 @@ export const StageBoardVipFrame = memo(function StageBoardVipFrame({
             className={`bb-vip-conic-spin${motionFlagClass} absolute -inset-[45%]`}
             style={{
               animationDuration: conicDurationSec,
-              background:
-                vipTier >= 3
-                  ? `conic-gradient(from 0deg, transparent 0deg, ${accentHex}CC 42deg, #FFFFFFF2 60deg, ${sweepColorHex}AA 78deg, transparent 128deg, transparent 190deg, ${accentHex}99 232deg, ${sweepColorHex}CC 255deg, transparent 305deg)`
-                  : `conic-gradient(from 0deg, transparent 0deg, ${accentHex}99 36deg, ${sweepColorHex}DD 54deg, transparent 102deg, transparent 195deg, ${accentHex}77 235deg, transparent 285deg)`,
+              background: `linear-gradient(135deg, ${sweepColorHex}DD, transparent)`,
             }}
           />
         </div>
       )}
 
-      {/* Stage 16-20 (VIP Tier 5): Counter-rotating secondary prism light-trace border */}
+      {/* Stage 16-20 (VIP Tier 5): Counter-rotating secondary light-trace border */}
       {vipTier >= 5 && (
         <div className="bb-vip-conic-mask absolute -inset-[4px] z-[14] overflow-hidden rounded-[27px] opacity-80">
           <div
             className={`bb-vip-conic-spin-rev${motionFlagClass} absolute -inset-[45%]`}
             style={{
-              background: `conic-gradient(from 90deg, transparent 0deg, ${sweepColorHex}BB 34deg, #FFFFFFEE 48deg, transparent 96deg, transparent 180deg, ${accentHex}BB 214deg, #FFFFFFCC 228deg, transparent 276deg)`,
+              background: `linear-gradient(315deg, ${accentHex}DD, transparent)`,
             }}
           />
         </div>
@@ -251,26 +226,28 @@ export const StageBoardVipFrame = memo(function StageBoardVipFrame({
         </div>
       )}
 
-      {/* Stage 7+ (VIP Tier 3+): Ambient elemental floating motes around outer frame (4 -> 8 -> 10) */}
+      {/* Stage 7+ (VIP Tier 3+): Ambient elemental floating motes around outer frame (compositor-only, zero CSS var keyframes) */}
       {moteCount > 0 &&
         MOTE_SLOTS.slice(0, moteCount).map((mote, idx) => {
-          const style: MoteStyleVars = {
+          const innerStyle: CSSProperties = {
             width: `${mote.sizePx}px`,
             height: `${mote.sizePx}px`,
             backgroundColor: idx % 2 === 0 ? accentHex : sweepColorHex,
-            clipPath: moteClip,
-            borderRadius: moteClip ? undefined : '999px',
+            borderRadius: idx % 2 === 0 ? '2px' : '999px',
+            animationDuration: reducedMotion ? undefined : mote.dur,
             animationDelay: reducedMotion ? undefined : mote.delay,
-            '--bb-mx': mote.mx,
-            '--bb-my': mote.my,
-            '--bb-mote-dur': mote.dur,
           };
           return (
             <span
               key={mote.id}
-              className={`bb-vip-mote${motionFlagClass} absolute z-20 ${mote.pos}`}
-              style={style}
-            />
+              className={`absolute z-20 ${mote.pos}`}
+              style={{ transform: mote.flipX ? 'scaleX(-1)' : undefined }}
+            >
+              <span
+                className={`bb-vip-mote${motionFlagClass} block`}
+                style={innerStyle}
+              />
+            </span>
           );
         })}
 

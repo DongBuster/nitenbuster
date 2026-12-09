@@ -24,11 +24,6 @@ export interface ScoreHeaderCardProps {
   reducedMotion: boolean;
 }
 
-type SparkStyleVars = CSSProperties & Record<'--bb-dx' | '--bb-dy', string>;
-
-const STAR_CLIP_PATH =
-  'polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%)';
-
 const HALO_GLOW_TIERS = new Set<ScorePulseTier>([
   'multi',
   'combo',
@@ -127,13 +122,18 @@ export const ScoreHeaderCard = memo(function ScoreHeaderCard({
 
     let rafId = 0;
     const startTime = performance.now();
+    let lastPaintTime = startTime;
 
-    // Update the digits text node directly inside rAF so rolling counters cause 0 React re-renders during Stage Up VFX.
+    // Update the digits text node directly inside rAF at ~30Hz (snapping immediately at progress=1)
+    // to minimize layout/style work during Stage Up VFX with 0 React re-renders.
     const step = (now: number) => {
       const progress = Math.min(1, (now - startTime) / durationMs);
-      const nextValue = interpolateScoreCounter(startValue, score, progress);
-      if (nextValue !== displayedRef.current) {
-        syncDigitsDom(nextValue);
+      if (progress >= 1 || now - lastPaintTime >= 32) {
+        lastPaintTime = now;
+        const nextValue = interpolateScoreCounter(startValue, score, progress);
+        if (nextValue !== displayedRef.current) {
+          syncDigitsDom(nextValue);
+        }
       }
       if (progress < 1) {
         rafId = window.requestAnimationFrame(step);
@@ -185,13 +185,12 @@ export const ScoreHeaderCard = memo(function ScoreHeaderCard({
   const haloStyle: CSSProperties | undefined = showHalo
     ? {
         borderColor: stageTheme.accentHex,
-        boxShadow: `inset 0 0 22px ${stageTheme.accentHex}66, 0 0 26px ${stageTheme.accentHex}66`,
+        backgroundColor: `${stageTheme.accentHex}1A`,
       }
     : undefined;
 
   const digitStyle: CSSProperties = {
     backgroundImage: stageVisual.digitGradient,
-    filter: stageVisual.digitGlow,
   };
 
   const deltaStyle: CSSProperties = {
@@ -210,7 +209,7 @@ export const ScoreHeaderCard = memo(function ScoreHeaderCard({
   return (
     <section
       aria-label="Bảng điểm hiện tại trên bàn cờ"
-      className={`relative w-full max-w-[492px] overflow-hidden rounded-2xl border-2 px-3 py-1.5 transition-colors duration-300 sm:rounded-3xl sm:px-4 sm:py-2 ${stageVisual.cardClass}`}
+      className={`relative w-full max-w-[492px] overflow-hidden rounded-2xl border-2 px-3 py-1.5 sm:rounded-3xl sm:px-4 sm:py-2 ${stageVisual.cardClass}`}
       style={{ contain: 'layout style paint' }}
     >
       {/* Tier 3+ VIP top edge shimmer highlight */}
@@ -219,7 +218,7 @@ export const ScoreHeaderCard = memo(function ScoreHeaderCard({
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-4 top-0 h-[2px] rounded-full opacity-90"
           style={{
-            background: `linear-gradient(90deg, transparent 0%, ${stageTheme.sweepColorHex} 50%, transparent 100%)`,
+            backgroundColor: stageTheme.sweepColorHex,
           }}
         />
       )}
@@ -247,12 +246,12 @@ export const ScoreHeaderCard = memo(function ScoreHeaderCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-nowrap items-center gap-1.5 overflow-hidden whitespace-nowrap sm:gap-2">
             <span
-              className={`shrink-0 text-[10px] font-extrabold uppercase tracking-wider transition-colors duration-300 sm:text-[11px] ${stageVisual.labelClass}`}
+              className={`shrink-0 text-[10px] font-extrabold uppercase tracking-wider sm:text-[11px] ${stageVisual.labelClass}`}
             >
               Điểm Hiện Tại
             </span>
             {beatingBest ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-yellow-200/80 bg-gradient-to-r from-amber-400 to-orange-400 px-1.5 py-0.5 text-[9px] font-black uppercase leading-none tracking-wide text-[#24130a] shadow-sm sm:px-2 sm:text-[10px]">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-yellow-200/80 bg-amber-400 px-1.5 py-0.5 text-[9px] font-black uppercase leading-none tracking-wide text-[#24130a] shadow-sm sm:px-2 sm:text-[10px]">
                 <Sparkles aria-hidden="true" className="h-2.5 w-2.5" />
                 <span>New Best!</span>
               </span>
@@ -281,25 +280,31 @@ export const ScoreHeaderCard = memo(function ScoreHeaderCard({
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 overflow-visible"
                 >
-                  {sparks.map((spark) => {
-                    const style: SparkStyleVars = {
-                      left: '50%',
-                      top: '50%',
-                      width: `${spark.sizePx}px`,
-                      height: `${spark.sizePx}px`,
-                      backgroundColor: spark.colorHex,
-                      animationDelay: `${spark.delayMs}ms`,
-                      borderRadius: spark.star ? '0px' : '999px',
-                      clipPath: spark.star ? STAR_CLIP_PATH : undefined,
-                      '--bb-dx': `${spark.dx}px`,
-                      '--bb-dy': `${spark.dy}px`,
-                    };
+                  {sparks.slice(0, 10).map((spark) => {
+                    const angleDeg = Math.round(
+                      Math.atan2(spark.dy, spark.dx) * (180 / Math.PI),
+                    );
                     return (
                       <span
                         key={spark.id}
-                        className={`bb-score-spark${motionFlagClass} absolute`}
-                        style={style}
-                      />
+                        className="absolute"
+                        style={{
+                          left: '50%',
+                          top: '50%',
+                          transform: `translate(-50%, -50%) rotate(${angleDeg}deg)`,
+                        }}
+                      >
+                        <span
+                          className={`bb-score-spark${motionFlagClass} block`}
+                          style={{
+                            width: `${spark.sizePx}px`,
+                            height: `${spark.sizePx}px`,
+                            backgroundColor: spark.colorHex,
+                            animationDelay: `${spark.delayMs}ms`,
+                            borderRadius: spark.star ? '2px' : '999px',
+                          }}
+                        />
+                      </span>
                     );
                   })}
                 </span>
@@ -340,7 +345,7 @@ export const ScoreHeaderCard = memo(function ScoreHeaderCard({
 
         <div className="flex shrink-0 flex-nowrap items-center justify-end gap-1 sm:gap-2">
           <div
-            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1 text-[11px] font-black transition-colors duration-300 sm:rounded-2xl sm:px-2.5 sm:py-1.5 sm:text-xs ${
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1 text-[11px] font-black sm:rounded-2xl sm:px-2.5 sm:py-1.5 sm:text-xs ${
               streak > 0
                 ? stageVisual.streakActiveClass
                 : 'border-white/10 bg-black/30 text-white/60'
@@ -357,7 +362,7 @@ export const ScoreHeaderCard = memo(function ScoreHeaderCard({
           </div>
 
           <div
-            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1 text-[11px] font-black transition-colors duration-300 sm:gap-1.5 sm:rounded-2xl sm:px-2.5 sm:py-1.5 sm:text-xs ${stageTheme.badgeClass}`}
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1 text-[11px] font-black sm:gap-1.5 sm:rounded-2xl sm:px-2.5 sm:py-1.5 sm:text-xs ${stageTheme.badgeClass}`}
           >
             {stageTheme.tier >= 8 ? (
               <Crown
