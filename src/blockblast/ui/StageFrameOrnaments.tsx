@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import type { StageThemeId } from '../engine/stages.ts';
 
 interface StageFrameOrnamentsProps {
@@ -627,7 +627,7 @@ function renderCrestSvg(stageId: StageThemeId): ReactNode {
  * Pure decorative SVG frame ornaments (4 mirrored filigree corners + top/bottom crests)
  * rendered around the 8x8 Block Blast board bezel without intersecting interactive cells.
  */
-export function StageFrameOrnaments({ stageId }: StageFrameOrnamentsProps) {
+export const StageFrameOrnaments = memo(function StageFrameOrnaments({ stageId }: StageFrameOrnamentsProps) {
   const cornerArt = renderCornerArtwork(stageId);
   const crest = renderCrestSvg(stageId);
 
@@ -659,4 +659,4 @@ export function StageFrameOrnaments({ stageId }: StageFrameOrnamentsProps) {
       </div>
     </div>
   );
-}
+});

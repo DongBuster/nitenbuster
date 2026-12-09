@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Crown, Flame, Sparkles, Trophy } from 'lucide-react';
 import {
   getStageScoreMultiplier,
@@ -48,7 +48,7 @@ function readOsReducedMotion(): boolean {
  * metallic/prism stage-colored digits, rolling ease-out counter, spring pop,
  * sweeping light beam, and radial starlight sparks on point gains.
  */
-export function ScoreHeaderCard({
+export const ScoreHeaderCard = memo(function ScoreHeaderCard({
   score,
   bestScore,
   streak,
@@ -60,13 +60,13 @@ export function ScoreHeaderCard({
   const [osReducedMotion, setOsReducedMotion] = useState<boolean>(
     readOsReducedMotion,
   );
-  const [displayedScore, setDisplayedScore] = useState<number>(score);
   const [visiblePulse, setVisiblePulse] = useState<ScorePulseEvent | null>(
     null,
   );
   const [stageFlashSeq, setStageFlashSeq] = useState<number>(0);
 
   const displayedRef = useRef<number>(score);
+  const digitsRef = useRef<HTMLSpanElement | null>(null);
   const lastSeqRef = useRef<number>(0);
   const prevStageRef = useRef<number>(stageNumber);
   const pulseRef = useRef<ScorePulseEvent | null>(pulse);
@@ -100,11 +100,20 @@ export function ScoreHeaderCard({
   const effectiveReducedMotion = reducedMotion || osReducedMotion;
 
   useEffect(() => {
-    if (score === displayedRef.current) return;
+    const syncDigitsDom = (val: number) => {
+      displayedRef.current = val;
+      if (digitsRef.current) {
+        digitsRef.current.textContent = val.toLocaleString('vi-VN');
+      }
+    };
+
+    if (score === displayedRef.current) {
+      syncDigitsDom(score);
+      return;
+    }
 
     if (score < displayedRef.current || effectiveReducedMotion) {
-      displayedRef.current = score;
-      setDisplayedScore(score);
+      syncDigitsDom(score);
       return;
     }
 
@@ -112,20 +121,19 @@ export function ScoreHeaderCard({
     const activeTier = pulseRef.current?.tier ?? 'normal';
     const durationMs = computeRollDurationMs(score - startValue, activeTier);
     if (durationMs <= 0) {
-      displayedRef.current = score;
-      setDisplayedScore(score);
+      syncDigitsDom(score);
       return;
     }
 
     let rafId = 0;
     const startTime = performance.now();
 
+    // Update the digits text node directly inside rAF so rolling counters cause 0 React re-renders during Stage Up VFX.
     const step = (now: number) => {
       const progress = Math.min(1, (now - startTime) / durationMs);
       const nextValue = interpolateScoreCounter(startValue, score, progress);
       if (nextValue !== displayedRef.current) {
-        displayedRef.current = nextValue;
-        setDisplayedScore(nextValue);
+        syncDigitsDom(nextValue);
       }
       if (progress < 1) {
         rafId = window.requestAnimationFrame(step);
@@ -187,10 +195,9 @@ export function ScoreHeaderCard({
   };
 
   const deltaStyle: CSSProperties = {
-    borderColor: `${stageTheme.sweepColorHex}CC`,
-    backgroundColor: `${stageTheme.accentHex}33`,
+    borderColor: `${stageTheme.sweepColorHex}DD`,
+    backgroundColor: 'rgba(18, 11, 8, 0.92)',
     color: '#FFFFFF',
-    boxShadow: `0 0 12px ${stageTheme.accentHex}66`,
   };
 
   const beamKey =
@@ -203,7 +210,8 @@ export function ScoreHeaderCard({
   return (
     <section
       aria-label="Bảng điểm hiện tại trên bàn cờ"
-      className={`relative w-full max-w-[492px] overflow-hidden rounded-2xl border-2 px-3.5 py-1.5 transition-[background,border-color,box-shadow] duration-500 sm:rounded-3xl sm:px-4 sm:py-2 ${stageVisual.cardClass}`}
+      className={`relative w-full max-w-[492px] overflow-hidden rounded-2xl border-2 px-3 py-1.5 transition-colors duration-300 sm:rounded-3xl sm:px-4 sm:py-2 ${stageVisual.cardClass}`}
+      style={{ contain: 'layout style paint' }}
     >
       {/* Tier 3+ VIP top edge shimmer highlight */}
       {stageTheme.vipTier >= 3 && (
@@ -235,28 +243,28 @@ export function ScoreHeaderCard({
         />
       )}
 
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="relative z-10 flex flex-nowrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-hidden whitespace-nowrap sm:gap-2">
             <span
-              className={`text-[10px] font-extrabold uppercase tracking-wider transition-colors duration-500 sm:text-[11px] ${stageVisual.labelClass}`}
+              className={`shrink-0 text-[10px] font-extrabold uppercase tracking-wider transition-colors duration-300 sm:text-[11px] ${stageVisual.labelClass}`}
             >
               Điểm Hiện Tại
             </span>
             {beatingBest ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-yellow-200/80 bg-gradient-to-r from-amber-400 to-orange-400 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-[#24130a] shadow-sm">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-yellow-200/80 bg-gradient-to-r from-amber-400 to-orange-400 px-1.5 py-0.5 text-[9px] font-black uppercase leading-none tracking-wide text-[#24130a] shadow-sm sm:px-2 sm:text-[10px]">
                 <Sparkles aria-hidden="true" className="h-2.5 w-2.5" />
                 <span>New Best!</span>
               </span>
             ) : (
               bestScore > 0 && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-white/75 sm:text-[11px]">
+                <span className="inline-flex min-w-0 items-center gap-1 truncate text-[10px] font-bold text-white/75 sm:text-[11px]">
                   <Trophy
                     aria-hidden="true"
-                    className="h-3 w-3"
+                    className="h-3 w-3 shrink-0"
                     style={{ color: stageTheme.accentHex }}
                   />
-                  <span className="tabular-nums">
+                  <span className="truncate tabular-nums">
                     {bestScore.toLocaleString('vi-VN')}đ
                   </span>
                 </span>
@@ -264,7 +272,7 @@ export function ScoreHeaderCard({
             )}
           </div>
 
-          <div className="mt-0.5 flex min-h-[2.25rem] flex-nowrap items-center gap-2.5">
+          <div className="mt-0.5 flex h-[2.15rem] flex-nowrap items-center sm:h-[2.35rem]">
             <div className="relative inline-flex items-baseline">
               {/* Radial starlight sparks bursting around the score digits */}
               {visiblePulse && sparks.length > 0 && (
@@ -280,7 +288,6 @@ export function ScoreHeaderCard({
                       width: `${spark.sizePx}px`,
                       height: `${spark.sizePx}px`,
                       backgroundColor: spark.colorHex,
-                      boxShadow: `0 0 8px ${spark.colorHex}`,
                       animationDelay: `${spark.delayMs}ms`,
                       borderRadius: spark.star ? '0px' : '999px',
                       clipPath: spark.star ? STAR_CLIP_PATH : undefined,
@@ -299,35 +306,41 @@ export function ScoreHeaderCard({
               )}
 
               <span
+                ref={digitsRef}
                 key={lastSeqRef.current}
                 data-tier={visiblePulse?.tier ?? 'normal'}
                 className={`bb-score-digits bb-score-pop${motionFlagClass}${
                   visiblePulse ? ' is-active' : ''
                 }${
                   showShimmer ? ` bb-score-shimmer${motionFlagClass}` : ''
-                } relative z-10 font-display text-[clamp(1.5rem,0.9rem_+_1.8dvh,2.125rem)] font-black leading-none tracking-tight tabular-nums`}
+                } relative z-10 font-display text-[clamp(1.45rem,0.85rem_+_1.8dvh,2.125rem)] font-black leading-none tracking-tight tabular-nums`}
                 style={digitStyle}
               >
-                {displayedScore.toLocaleString('vi-VN')}
+                {displayedRef.current.toLocaleString('vi-VN')}
               </span>
-            </div>
 
-            {visiblePulse && (
-              <span
-                key={`delta-${visiblePulse.seq}`}
-                aria-hidden="true"
-                className={`bb-score-delta${motionFlagClass} inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-black tracking-tight`}
-                style={deltaStyle}
-              >
-                +{visiblePulse.points.toLocaleString('vi-VN')}
-              </span>
-            )}
+              {/* Out-of-flow floating score delta badge so point gains never wrap Streak/Stage or shift the board */}
+              {visiblePulse && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-[calc(100%+6px)] top-1/2 z-20 -translate-y-1/2 whitespace-nowrap"
+                >
+                  <span
+                    key={`delta-${visiblePulse.seq}`}
+                    className={`bb-score-delta${motionFlagClass} inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-black leading-none tracking-tight sm:px-2 sm:text-xs`}
+                    style={deltaStyle}
+                  >
+                    +{visiblePulse.points.toLocaleString('vi-VN')}
+                  </span>
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 flex-nowrap items-center justify-end gap-1 sm:gap-2">
           <div
-            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-black transition-all duration-300 sm:rounded-2xl ${
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1 text-[11px] font-black transition-colors duration-300 sm:rounded-2xl sm:px-2.5 sm:py-1.5 sm:text-xs ${
               streak > 0
                 ? stageVisual.streakActiveClass
                 : 'border-white/10 bg-black/30 text-white/60'
@@ -335,7 +348,7 @@ export function ScoreHeaderCard({
           >
             <Flame
               aria-hidden="true"
-              className="h-3.5 w-3.5 sm:h-4 sm:w-4"
+              className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4"
               style={{
                 color: streak > 0 ? stageTheme.sweepColorHex : 'rgba(255,255,255,0.35)',
               }}
@@ -344,7 +357,7 @@ export function ScoreHeaderCard({
           </div>
 
           <div
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-black transition-colors duration-500 sm:rounded-2xl sm:text-xs ${stageTheme.badgeClass}`}
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1 text-[11px] font-black transition-colors duration-300 sm:gap-1.5 sm:rounded-2xl sm:px-2.5 sm:py-1.5 sm:text-xs ${stageTheme.badgeClass}`}
           >
             {stageTheme.tier >= 8 ? (
               <Crown
@@ -373,4 +386,4 @@ export function ScoreHeaderCard({
       </div>
     </section>
   );
-}
+});

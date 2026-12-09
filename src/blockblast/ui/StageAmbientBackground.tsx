@@ -140,7 +140,7 @@ export const StageAmbientBackground = memo(function StageAmbientBackground({
       {/* Layer 3 (Stage 4+ / VIP Tier 2+): Subtle stage-colored geometric mesh & center spotlight */}
       {vipTier >= 2 && (
         <div
-          className="absolute inset-0 transition-opacity duration-700"
+          className="absolute inset-0"
           style={{
             opacity: 0.06 + progress * 0.1,
             backgroundImage: `linear-gradient(${accentHex}33 1px, transparent 1px), linear-gradient(90deg, ${sweepColorHex}26 1px, transparent 1px)`,

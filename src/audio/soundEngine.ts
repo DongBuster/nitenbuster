@@ -127,7 +127,7 @@ function playTone(
   osc.stop(now + dur + 0.02);
 }
 
-const NOISE_CACHE_DURATION_SEC = 0.25;
+const NOISE_CACHE_DURATION_SEC = 0.35;
 const noiseBufferCache = new WeakMap<AudioContext, AudioBuffer>();
 
 function createWhiteNoiseBuffer(

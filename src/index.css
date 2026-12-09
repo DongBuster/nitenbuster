@@ -293,22 +293,18 @@ dialog::backdrop {
 
     .bb-shockwave-ring:not(.bb-no-motion) {
       animation: bb-shockwave-ring 0.58s cubic-bezier(0.16, 1, 0.3, 1) both;
-      will-change: transform, opacity;
     }
 
     .bb-line-sweep-h:not(.bb-no-motion) {
       animation: bb-line-sweep-h 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-      will-change: transform, opacity;
     }
 
     .bb-line-sweep-v:not(.bb-no-motion) {
       animation: bb-line-sweep-v 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-      will-change: transform, opacity;
     }
 
     .bb-particle-fly:not(.bb-no-motion) {
       animation: bb-particle-fly 0.66s cubic-bezier(0.16, 1, 0.3, 1) both;
-      will-change: transform, opacity;
     }
 
     .bb-place-pop:not(.bb-no-motion) {
@@ -358,7 +354,6 @@ dialog::backdrop {
 
     .bb-score-spark:not(.bb-no-motion) {
       animation: bb-score-spark 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
-      will-change: transform, opacity;
     }
 
     .bb-score-shimmer:not(.bb-no-motion) {
@@ -372,58 +367,59 @@ dialog::backdrop {
     /* Progressive 5-Tier VIP Board Animations (compositor-only, opted-in under no-preference) */
     .bb-vip-conic-spin:not(.bb-no-motion) {
       animation: bb-vip-spin 6.5s linear infinite;
-      will-change: transform;
     }
 
     .bb-vip-conic-spin-rev:not(.bb-no-motion) {
       animation: bb-vip-spin 7.5s linear infinite reverse;
-      will-change: transform;
     }
 
     .bb-bg-orb-drift:not(.bb-no-motion) {
       animation: bb-bg-orb-drift 14s ease-in-out infinite;
-      will-change: transform, opacity;
     }
 
     .bb-bg-mote:not(.bb-no-motion) {
       animation: bb-bg-mote-rise var(--bb-bg-dur, 10s) linear infinite;
-      will-change: transform, opacity;
     }
 
     .bb-vip-rune-orbit:not(.bb-no-motion) {
       animation: bb-vip-spin 28s linear infinite;
-      will-change: transform;
     }
 
     .bb-vip-mote:not(.bb-no-motion) {
       animation: bb-vip-mote-float var(--bb-mote-dur, 4.8s) ease-in-out infinite;
-      will-change: transform, opacity;
     }
 
     .bb-vip-sovereign-pulse:not(.bb-no-motion) {
       animation: bb-vip-sovereign-pulse 3.2s ease-in-out infinite;
-      will-change: transform, opacity;
+    }
+
+    /* Pause infinite ambient animations during active touch/mouse drags & Stage Up bursts to free mobile GPU bandwidth */
+    .bb-pause-ambient .bb-bg-orb-drift,
+    .bb-pause-ambient .bb-bg-mote,
+    .bb-pause-ambient .bb-vip-conic-spin,
+    .bb-pause-ambient .bb-vip-conic-spin-rev,
+    .bb-pause-ambient .bb-vip-rune-orbit,
+    .bb-pause-ambient .bb-vip-mote,
+    .bb-pause-ambient .bb-vip-sovereign-pulse,
+    .bb-pause-ambient .bb-stage-aura {
+      animation-play-state: paused !important;
     }
 
     /* 6 Elemental Burst VFX (compositor-only) */
     .bb-vfx-ember-rise:not(.bb-no-motion) {
       animation: bb-vfx-ember-rise 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      will-change: transform, opacity;
     }
 
     .bb-vfx-frost-shatter:not(.bb-no-motion) {
       animation: bb-vfx-frost-shatter 0.68s cubic-bezier(0.18, 0.9, 0.25, 1) forwards;
-      will-change: transform, opacity;
     }
 
     .bb-vfx-blossom-drift:not(.bb-no-motion) {
       animation: bb-vfx-blossom-drift 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-      will-change: transform, opacity;
     }
 
     .bb-vfx-royal-gleam:not(.bb-no-motion) {
       animation: bb-vfx-royal-gleam 0.76s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      will-change: transform, opacity;
     }
 
     .bb-vfx-slash-arc:not(.bb-no-motion) {
@@ -1493,10 +1489,10 @@ dialog::backdrop {
 @keyframes bb-score-shimmer {
   0%,
   100% {
-    filter: brightness(1);
+    opacity: 0.9;
   }
   50% {
-    filter: brightness(1.18);
+    opacity: 1;
   }
 }
 

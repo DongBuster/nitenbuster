@@ -234,12 +234,15 @@ export const BlockBoard = memo(function BlockBoard({
 
   return (
     <div
-      className={`relative w-full max-w-[492px] lg:max-w-[min(492px,100%,max(264px,calc(100dvh_-_276px)))] rounded-3xl border-2 p-2 ring-1 ring-inset transition-[background-color,border-color,box-shadow] duration-500 sm:p-2.5 ${
+      className={`relative w-full max-w-[492px] lg:max-w-[min(492px,100%,max(264px,calc(100dvh_-_276px)))] rounded-3xl border-2 p-2 ring-1 ring-inset transition-colors duration-300 sm:p-2.5 ${
         stageTheme.frameClass
       } ${stageTheme.frameRimClass} ${
         bombAiming ? 'ring-rose-300/20' : 'ring-white/10'
       } ${shakeClass}`}
-      style={bombAiming ? BOMB_AIMING_FRAME_STYLE : undefined}
+      style={{
+        contain: 'layout style',
+        ...(bombAiming ? BOMB_AIMING_FRAME_STYLE : undefined),
+      }}
     >
       <StageBoardVipFrame
         stageTheme={stageTheme}
@@ -269,7 +272,7 @@ export const BlockBoard = memo(function BlockBoard({
 
       {/* Recessed 8x8 board well */}
       <div
-        className={`relative z-10 rounded-2xl border p-1 shadow-[inset_0_4px_12px_rgba(0,0,0,0.75)] transition-[background-color,border-color,box-shadow] duration-500 sm:p-1.5 ${stageTheme.wellClass} ${stageTheme.wellAmbientClass}`}
+        className={`relative z-10 rounded-2xl border p-1 shadow-[inset_0_4px_12px_rgba(0,0,0,0.75)] transition-colors duration-300 sm:p-1.5 ${stageTheme.wellClass} ${stageTheme.wellAmbientClass}`}
       >
         <div className="relative">
           <StageBoardWatermark stageTheme={stageTheme} />
@@ -279,6 +282,21 @@ export const BlockBoard = memo(function BlockBoard({
             ref={boardRef}
             role="group"
             aria-label="Bàn cờ Block Blast 8 nhân 8"
+            onClick={
+              onBoardCellClick
+                ? (e) => {
+                    const cellBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(
+                      'button[data-bb-r][data-bb-c]',
+                    );
+                    if (!cellBtn) return;
+                    const r = Number(cellBtn.dataset.bbR);
+                    const c = Number(cellBtn.dataset.bbC);
+                    if (Number.isInteger(r) && Number.isInteger(c)) {
+                      onBoardCellClick(r, c);
+                    }
+                  }
+                : undefined
+            }
             onPointerMove={
               onBoardPointerMove
                 ? (e) => onBoardPointerMove(e.clientX, e.clientY)
@@ -329,7 +347,8 @@ export const BlockBoard = memo(function BlockBoard({
                   <button
                     key={key}
                     type="button"
-                    onClick={() => onBoardCellClick?.(r, c)}
+                    data-bb-r={r}
+                    data-bb-c={c}
                     aria-label={`Ô hàng ${r + 1} cột ${c + 1}, ${statusText}`}
                     className={`relative aspect-square w-full min-h-0 min-w-0 rounded-[7px] border focus-visible:z-30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-300 sm:rounded-[9px] ${
                       isCheckerEven
@@ -548,8 +567,8 @@ export const BlockBoard = memo(function BlockBoard({
                       <div
                         className={`h-full w-full rounded-[6px] sm:rounded-[8px] ${
                           burst.kind === 'bomb'
-                            ? 'ring-2 ring-amber-200 shadow-[0_0_16px_rgba(251,113,133,0.9)]'
-                            : 'ring-1 ring-white/80 shadow-[0_0_12px_rgba(251,191,36,0.75)]'
+                            ? 'ring-2 ring-amber-200'
+                            : 'ring-1 ring-white/80'
                         }`}
                         style={{ backgroundColor: burst.colorHex }}
                       />
@@ -580,7 +599,6 @@ export const BlockBoard = memo(function BlockBoard({
                           width: `${ringSizePx}px`,
                           height: `${ringSizePx}px`,
                           borderColor: ringColor,
-                          boxShadow: `0 0 14px ${ringColor}, inset 0 0 10px ${ringColor}66`,
                           animationDelay: reducedMotion
                             ? undefined
                             : `${idx * 90}ms`,

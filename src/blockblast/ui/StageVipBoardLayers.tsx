@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { memo, type CSSProperties, type ReactNode } from 'react';
 import type { BoardStageTheme, StageVfxStyle } from '../engine/stages.ts';
 
 interface StageBoardVipFrameProps {
@@ -104,7 +104,7 @@ function renderSidePillarSvg(
  * Cumulative 5-Tier VIP architectural bezel layers around the 8x8 Block Blast board.
  * Strictly pointer-events-none and zero-layout-impact so 14.5-inch laptop sizing stays exact.
  */
-export function StageBoardVipFrame({
+export const StageBoardVipFrame = memo(function StageBoardVipFrame({
   stageTheme,
   reducedMotion,
 }: StageBoardVipFrameProps) {
@@ -127,7 +127,7 @@ export function StageBoardVipFrame({
     >
       {/* Stage 2+: Escalating luminous inner bevel rim */}
       <div
-        className="absolute inset-[3px] z-[5] rounded-[20px] border transition-[border-color,box-shadow] duration-500"
+        className="absolute inset-[3px] z-[5] rounded-[20px] border transition-colors duration-300"
         style={{
           borderColor: `${sweepColorHex}${vipTier >= 4 ? '88' : vipTier >= 2 ? '66' : '40'}`,
           boxShadow: `inset 0 0 ${8 + tier}px ${accentHex}${vipTier >= 4 ? '55' : vipTier >= 2 ? '3D' : '26'}`,
@@ -260,7 +260,6 @@ export function StageBoardVipFrame({
             backgroundColor: idx % 2 === 0 ? accentHex : sweepColorHex,
             clipPath: moteClip,
             borderRadius: moteClip ? undefined : '999px',
-            boxShadow: `0 0 8px ${accentHex}`,
             animationDelay: reducedMotion ? undefined : mote.delay,
             '--bb-mx': mote.mx,
             '--bb-my': mote.my,
@@ -306,13 +305,13 @@ export function StageBoardVipFrame({
       )}
     </div>
   );
-}
+});
 
 /**
  * Subtle VIP watermark emblem rendered behind the 8x8 board cells (Tier 2+),
  * escalating from a simple centerpiece crest to an intricate Sovereign mandala.
  */
-export function StageBoardWatermark({ stageTheme }: StageBoardWatermarkProps) {
+export const StageBoardWatermark = memo(function StageBoardWatermark({ stageTheme }: StageBoardWatermarkProps) {
   const { vipTier, accentHex, sweepColorHex, vfxStyle } = stageTheme;
   if (vipTier < 2) return null;
 
@@ -399,4 +398,4 @@ export function StageBoardWatermark({ stageTheme }: StageBoardWatermarkProps) {
       </svg>
     </div>
   );
-}
+});

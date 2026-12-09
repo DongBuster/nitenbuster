@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ErrorInfo,
   type ReactNode,
@@ -225,7 +226,9 @@ export function MascotStage({
   const [tabHidden, setTabHidden] = useState<boolean>(() =>
     typeof document !== 'undefined' ? document.hidden : false,
   );
+  const [inViewport, setInViewport] = useState<boolean>(true);
   const [contextLost, setContextLost] = useState(false);
+  const stageContainerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -237,6 +240,23 @@ export function MascotStage({
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
+
+  // Pause 3D WebGL rendering when the mascot widget is scrolled out of the viewport (important on mobile)
+  useEffect(() => {
+    const el = stageContainerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setInViewport(entry.isIntersecting);
+        }
+      },
+      { threshold: 0.05 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [compact]);
 
   const handleCanvasCreated = useCallback((state: RootState) => {
     const canvas = state.gl.domElement;
@@ -256,7 +276,7 @@ export function MascotStage({
     [accessories],
   );
 
-  const frameloop = paused || tabHidden ? 'never' : 'always';
+  const frameloop = paused || tabHidden || !inViewport ? 'never' : 'always';
 
   const fallbackNode = (
     <MascotPlushFallback
@@ -273,6 +293,7 @@ export function MascotStage({
   if (compact) {
     return (
       <aside
+        ref={stageContainerRef}
         aria-label="Bạn đồng hành 3D"
         className="w-full overflow-hidden rounded-2xl border border-amber-900/50 bg-[#24160f]/95 shadow-lg"
       >
@@ -283,13 +304,12 @@ export function MascotStage({
             <div className="flex items-center gap-3 p-2.5">
               <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-amber-500/30 bg-[#1a100b] shadow-inner">
                 <Canvas
-                  shadows
-                  dpr={[1, 1.5]}
+                  dpr={1}
                   frameloop={frameloop}
                   gl={{
                     alpha: false,
-                    antialias: true,
-                    powerPreference: 'high-performance',
+                    antialias: false,
+                    powerPreference: 'default',
                   }}
                   camera={{ position: [0, 1.85, 4.5], fov: 40 }}
                   onCreated={handleCanvasCreated}
@@ -351,6 +371,7 @@ export function MascotStage({
 
   return (
     <aside
+      ref={stageContainerRef}
       aria-label="Bạn đồng hành 3D"
       className="flex w-full flex-col overflow-hidden rounded-3xl border-2 border-amber-900/50 bg-[#24160f] shadow-2xl"
     >

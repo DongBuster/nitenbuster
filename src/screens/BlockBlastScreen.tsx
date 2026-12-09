@@ -92,6 +92,12 @@ import {
   type BurstParticle,
 } from '../blockblast/ui/BlockBoard';
 import type { StageTransitionEvent } from '../blockblast/ui/StageTransitionOverlay';
+import {
+  computeBoardGridMetrics,
+  computeDragVisualPoint,
+  mapClientToBoardAnchor,
+  type BoardGridMetrics,
+} from '../blockblast/ui/dragMath';
 import { BlockTray, PieceMiniGrid } from '../blockblast/ui/BlockTray';
 import { MascotStage } from '../blockblast/ui/MascotStage';
 import { ScoreHeaderCard } from '../blockblast/ui/ScoreHeaderCard';
@@ -158,14 +164,14 @@ interface ActiveDragSession {
   pointerId: number;
   pointerType: string;
   isDragging: boolean;
-  boardCellSize: number;
-  boardRect: DOMRect | null;
+  boardMetrics: BoardGridMetrics | null;
 }
 
 interface DragVisualState {
   slotIndex: number;
   piece: TrayPiece;
   cellSizePx: number;
+  gapPx: number;
   initialX: number;
   initialY: number;
 }
@@ -176,7 +182,6 @@ interface SettlementSummary {
   valid: boolean;
 }
 
-const TOUCH_DRAG_OFFSET_Y = -56;
 const DRAG_ACTIVATION_THRESHOLD_PX = 4;
 const BURST_LIFETIME_ALL_CLEAR_MS = 1350;
 const BURST_LIFETIME_ACTION_MS = 1000;
@@ -223,14 +228,14 @@ const MemoFloatingDragPiece = memo(function FloatingDragPiece({
         transform: `translate3d(${dragView.initialX}px, ${dragView.initialY}px, 0) translate(-50%, -50%)`,
       }}
     >
-      <div className="drop-shadow-[0_14px_24px_rgba(0,0,0,0.65)]">
-        <PieceMiniGrid
-          piece={dragView.piece}
-          cellSizePx={dragView.cellSizePx}
-          colorblindMode={colorblindMode}
-          stageTheme={stageTheme}
-        />
-      </div>
+      <PieceMiniGrid
+        piece={dragView.piece}
+        cellSizePx={dragView.cellSizePx}
+        gapPx={dragView.gapPx}
+        elevated
+        colorblindMode={colorblindMode}
+        stageTheme={stageTheme}
+      />
     </div>
   );
 });
@@ -272,40 +277,35 @@ function createMatchSession(
   };
 }
 
+function measureBoardGridMetrics(
+  boardEl: HTMLDivElement | null,
+): BoardGridMetrics | null {
+  if (!boardEl) return null;
+  const rect = boardEl.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  let gapPx = 3;
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    const parsedGap = Number.parseFloat(window.getComputedStyle(boardEl).columnGap);
+    if (Number.isFinite(parsedGap) && parsedGap >= 0) {
+      gapPx = parsedGap;
+    }
+  }
+  return computeBoardGridMetrics(rect, gapPx);
+}
+
 function clientToBoardAnchor(
   boardEl: HTMLDivElement | null,
   clientX: number,
   clientY: number,
   piece: TrayPiece,
   pointerType: string,
-  cachedRect?: DOMRect | null,
+  cachedMetrics?: BoardGridMetrics | null,
 ): BoardCoord | null {
-  const rect =
-    cachedRect && cachedRect.width > 0 && cachedRect.height > 0
-      ? cachedRect
-      : boardEl?.getBoundingClientRect();
-  if (!rect || rect.width <= 0 || rect.height <= 0) return null;
-
-  const offsetY = pointerType === 'touch' ? TOUCH_DRAG_OFFSET_Y : 0;
-  const cellSize = rect.width / BOARD_SIZE;
-  const cx = clientX;
-  const cy = clientY + offsetY;
-
-  if (
-    cx < rect.left - cellSize ||
-    cx > rect.right + cellSize ||
-    cy < rect.top - cellSize ||
-    cy > rect.bottom + cellSize
-  ) {
-    return null;
-  }
-
-  const topLeftX = cx - (piece.width * cellSize) / 2;
-  const topLeftY = cy - (piece.height * cellSize) / 2;
-  const row = Math.round((topLeftY - rect.top) / cellSize);
-  const col = Math.round((topLeftX - rect.left) / cellSize);
-
-  return { row, col };
+  const metrics =
+    cachedMetrics && cachedMetrics.rect.width > 0 && cachedMetrics.rect.height > 0
+      ? cachedMetrics
+      : measureBoardGridMetrics(boardEl);
+  return mapClientToBoardAnchor(metrics, clientX, clientY, piece, pointerType);
 }
 
 function getBurstCenterPct(
@@ -340,9 +340,10 @@ function buildBurstParticles(
   count: number,
   paletteColors: readonly string[],
   isAllClear: boolean,
+  isMobile = false,
 ): BurstParticle[] {
-  // Cap simultaneous animated DOM particle layers so high-stage All Clear explosions stay locked at 60fps
-  const maxParticles = isAllClear ? 36 : 22;
+  // Cap simultaneous animated DOM particle layers so Stage Up explosions stay locked at 60fps on desktop and mobile
+  const maxParticles = isAllClear ? (isMobile ? 16 : 24) : isMobile ? 12 : 16;
   const total = Math.min(maxParticles, Math.max(0, Math.floor(count)));
   if (total === 0) return [];
 
@@ -571,6 +572,8 @@ export default function BlockBlastScreen({
   } = useProfileStore();
 
   const isDesktop = useIsDesktopLg();
+  const isDesktopRef = useRef<boolean>(isDesktop);
+  isDesktopRef.current = isDesktop;
   const roomModeRef = useRef<BlockBlastRoomModeConfig | undefined>(roomMode);
   roomModeRef.current = roomMode;
 
@@ -627,18 +630,27 @@ export default function BlockBlastScreen({
     true,
   );
 
-  // Immediately unlock milestone Avatar Frames upon reaching Stage 5, 10, 15, or 20
+  // Unlock milestone Avatar Frames slightly after the peak Stage Up burst frame
+  // so synchronous localStorage signing & profile notifications never stutter the explosion.
   useEffect(() => {
     if (stageNumber <= 1) return;
-    const newlyUnlocked = unlockAvatarFramesForStage(stageNumber);
-    if (newlyUnlocked.length > 0) {
-      const latestFrame = newlyUnlocked[newlyUnlocked.length - 1];
-      setFrameUnlockToast(latestFrame);
-      const timer = window.setTimeout(() => {
-        setFrameUnlockToast((cur) => (cur === latestFrame ? null : cur));
-      }, 4800);
-      return () => window.clearTimeout(timer);
-    }
+    let toastTimer: number | null = null;
+    const deferTimer = window.setTimeout(() => {
+      const newlyUnlocked = unlockAvatarFramesForStage(stageNumber);
+      if (newlyUnlocked.length > 0) {
+        const latestFrame = newlyUnlocked[newlyUnlocked.length - 1];
+        setFrameUnlockToast(latestFrame);
+        toastTimer = window.setTimeout(() => {
+          setFrameUnlockToast((cur) => (cur === latestFrame ? null : cur));
+        }, 4800);
+      }
+    }, 450);
+    return () => {
+      window.clearTimeout(deferTimer);
+      if (toastTimer !== null) {
+        window.clearTimeout(toastTimer);
+      }
+    };
   }, [stageNumber, unlockAvatarFramesForStage]);
 
   const matchRef = useRef<MatchBundle>(match);
@@ -981,6 +993,9 @@ export default function BlockBlastScreen({
         triggerBoardShake('sm');
       }
 
+      const isMobile = !isDesktopRef.current;
+      const maxShockwaves = isMobile ? 2 : 3;
+
       if (isBombBlast) {
         const center = getBurstCenterPct(
           outcome.destroyedByBomb,
@@ -1018,10 +1033,9 @@ export default function BlockBlastScreen({
                 : Math.max(14, stageThemeAfter.particleCount),
               bombColors,
               isAllClearBurst,
+              isMobile,
             ),
-            shockwaveCount: isAllClearBurst
-              ? Math.min(6, Math.max(3, stageThemeAfter.shockwaveRings))
-              : Math.max(2, Math.min(6, stageThemeAfter.shockwaveRings)),
+            shockwaveCount: Math.min(maxShockwaves, Math.max(2, stageThemeAfter.shockwaveRings)),
             callout: effectiveCallout,
             isAllClear: isAllClearBurst,
             vfxStyle: stageThemeAfter.vfxStyle,
@@ -1048,10 +1062,10 @@ export default function BlockBlastScreen({
                 (outcome.streakAfter >= 2 ? 4 : 0),
             );
         const shockwaveCount = isAllClearBurst
-          ? Math.min(6, Math.max(3, stageThemeAfter.shockwaveRings))
+          ? maxShockwaves
           : lineCount >= 2 || outcome.streakAfter >= 3
-            ? Math.min(6, Math.max(2, stageThemeAfter.shockwaveRings))
-            : stageThemeAfter.shockwaveRings;
+            ? Math.min(maxShockwaves, Math.max(2, stageThemeAfter.shockwaveRings))
+            : Math.min(maxShockwaves, stageThemeAfter.shockwaveRings);
         spawnBurst(
           {
             cells: outcome.clearedCells,
@@ -1070,6 +1084,7 @@ export default function BlockBlastScreen({
               particleCount,
               clearColors,
               isAllClearBurst,
+              isMobile,
             ),
             shockwaveCount,
             callout: effectiveCallout,
@@ -1384,33 +1399,104 @@ export default function BlockBlastScreen({
         // Synthetic or unsupported pointers may decline capture; window listeners still handle drag
       }
 
-      const boardRect = boardRef.current?.getBoundingClientRect() ?? null;
-      const boardCellSize =
-        boardRect && boardRect.width > 0 ? boardRect.width / BOARD_SIZE : 48;
-      const initialOffsetY =
-        e.pointerType === 'touch' ? TOUCH_DRAG_OFFSET_Y : 0;
+      const initialMetrics = measureBoardGridMetrics(boardRef.current);
+      const initialStepPx = initialMetrics?.stepPx ?? 44;
+      const initialVisual = computeDragVisualPoint(
+        e.clientX,
+        e.clientY,
+        e.pointerType,
+        initialStepPx,
+      );
 
       dragSessionRef.current = {
         slotIndex,
         piece,
         startX: e.clientX,
         startY: e.clientY,
-        latestX: e.clientX,
-        latestY: e.clientY + initialOffsetY,
+        latestX: initialVisual.x,
+        latestY: initialVisual.y,
         pointerId,
         pointerType: e.pointerType,
         isDragging: false,
-        boardCellSize,
-        boardRect,
+        boardMetrics: initialMetrics,
       };
 
-      let rectRefreshRafId: number | null = null;
+      let moveRafId: number | null = null;
+      let pendingClientX = e.clientX;
+      let pendingClientY = e.clientY;
 
       const invalidateBoardRect = () => {
         const active = dragSessionRef.current;
         if (active && active.pointerId === pointerId) {
-          active.boardRect = null;
+          active.boardMetrics = null;
         }
+      };
+
+      const flushPointerMove = () => {
+        moveRafId = null;
+        const active = dragSessionRef.current;
+        if (!active || active.pointerId !== pointerId) return;
+
+        if (!active.boardMetrics) {
+          active.boardMetrics = measureBoardGridMetrics(boardRef.current);
+        }
+
+        const stepPx = active.boardMetrics?.stepPx ?? 44;
+        const visualPoint = computeDragVisualPoint(
+          pendingClientX,
+          pendingClientY,
+          active.pointerType,
+          stepPx,
+        );
+        active.latestX = visualPoint.x;
+        active.latestY = visualPoint.y;
+
+        if (!active.isDragging) {
+          const dist = Math.hypot(
+            pendingClientX - active.startX,
+            pendingClientY - active.startY,
+          );
+          if (dist < DRAG_ACTIVATION_THRESHOLD_PX) return;
+
+          active.isDragging = true;
+          playSfx('blockPickup');
+          setSelectedSlot(null);
+
+          const freshMetrics = measureBoardGridMetrics(boardRef.current);
+          if (freshMetrics) {
+            active.boardMetrics = freshMetrics;
+          }
+          const metricsForView = active.boardMetrics;
+          const syncedPoint = computeDragVisualPoint(
+            pendingClientX,
+            pendingClientY,
+            active.pointerType,
+            metricsForView?.stepPx ?? 44,
+          );
+          active.latestX = syncedPoint.x;
+          active.latestY = syncedPoint.y;
+
+          setDragView({
+            slotIndex: active.slotIndex,
+            piece: active.piece,
+            cellSizePx: metricsForView?.tilePx ?? 42,
+            gapPx: metricsForView?.gapPx ?? 3,
+            initialX: active.latestX,
+            initialY: active.latestY,
+          });
+        } else if (floatingDragRef.current) {
+          floatingDragRef.current.style.transform = `translate3d(${active.latestX}px, ${active.latestY}px, 0) translate(-50%, -50%)`;
+        }
+
+        const nextAnchor = clientToBoardAnchor(
+          boardRef.current,
+          pendingClientX,
+          pendingClientY,
+          active.piece,
+          active.pointerType,
+          active.boardMetrics,
+        );
+        updateHoverAnchorIfChanged(nextAnchor);
       };
 
       const onPointerMove = (ev: PointerEvent) => {
@@ -1423,67 +1509,27 @@ export default function BlockBlastScreen({
           return;
         }
 
-        const offsetY =
-          active.pointerType === 'touch' ? TOUCH_DRAG_OFFSET_Y : 0;
-        active.latestX = ev.clientX;
-        active.latestY = ev.clientY + offsetY;
+        pendingClientX = ev.clientX;
+        pendingClientY = ev.clientY;
 
+        // Activate drag immediately once pointer passes threshold so fast swipes never misfire as taps
         if (!active.isDragging) {
           const dist = Math.hypot(
-            ev.clientX - active.startX,
-            ev.clientY - active.startY,
+            pendingClientX - active.startX,
+            pendingClientY - active.startY,
           );
           if (dist < DRAG_ACTIVATION_THRESHOLD_PX) return;
-
-          active.isDragging = true;
-          playSfx('blockPickup');
-          setSelectedSlot(null);
-
-          const freshRect = boardRef.current?.getBoundingClientRect() ?? null;
-          if (freshRect && freshRect.width > 0) {
-            active.boardRect = freshRect;
-            active.boardCellSize = freshRect.width / BOARD_SIZE;
+          if (moveRafId !== null) {
+            window.cancelAnimationFrame(moveRafId);
+            moveRafId = null;
           }
-          if (rectRefreshRafId !== null) {
-            window.cancelAnimationFrame(rectRefreshRafId);
-          }
-          rectRefreshRafId = window.requestAnimationFrame(() => {
-            rectRefreshRafId = null;
-            const currentActive = dragSessionRef.current;
-            if (!currentActive || currentActive.pointerId !== pointerId) return;
-            const postLayoutRect = boardRef.current?.getBoundingClientRect() ?? null;
-            if (postLayoutRect && postLayoutRect.width > 0) {
-              currentActive.boardRect = postLayoutRect;
-            }
-          });
-
-          setDragView({
-            slotIndex: active.slotIndex,
-            piece: active.piece,
-            cellSizePx: active.boardCellSize,
-            initialX: active.latestX,
-            initialY: active.latestY,
-          });
-        } else if (floatingDragRef.current) {
-          floatingDragRef.current.style.transform = `translate3d(${active.latestX}px, ${active.latestY}px, 0) translate(-50%, -50%)`;
+          flushPointerMove();
+          return;
         }
 
-        if (!active.boardRect) {
-          const remeasured = boardRef.current?.getBoundingClientRect() ?? null;
-          if (remeasured && remeasured.width > 0) {
-            active.boardRect = remeasured;
-          }
+        if (moveRafId === null) {
+          moveRafId = window.requestAnimationFrame(flushPointerMove);
         }
-
-        const nextAnchor = clientToBoardAnchor(
-          boardRef.current,
-          ev.clientX,
-          ev.clientY,
-          active.piece,
-          active.pointerType,
-          active.boardRect,
-        );
-        updateHoverAnchorIfChanged(nextAnchor);
       };
 
       const onPointerUp = (ev: PointerEvent) => {
@@ -1503,7 +1549,7 @@ export default function BlockBlastScreen({
           slotIndex: sIdx,
           piece: activePiece,
           pointerType,
-          boardRect: cachedBoardRect,
+          boardMetrics: cachedMetrics,
         } = active;
 
         cancelActiveDrag();
@@ -1514,15 +1560,15 @@ export default function BlockBlastScreen({
           return;
         }
 
-        const liveDropRect =
-          boardRef.current?.getBoundingClientRect() ?? cachedBoardRect;
+        const liveDropMetrics =
+          measureBoardGridMetrics(boardRef.current) ?? cachedMetrics;
         const releaseAnchor = clientToBoardAnchor(
           boardRef.current,
           ev.clientX,
           ev.clientY,
           activePiece,
           pointerType,
-          liveDropRect,
+          liveDropMetrics,
         );
 
         if (
@@ -1566,6 +1612,8 @@ export default function BlockBlastScreen({
         }
       };
 
+      const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+
       window.addEventListener('pointermove', onPointerMove, { passive: true });
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointercancel', onPointerCancel);
@@ -1576,13 +1624,15 @@ export default function BlockBlastScreen({
         capture: true,
         passive: true,
       });
+      vv?.addEventListener('resize', invalidateBoardRect, { passive: true });
+      vv?.addEventListener('scroll', invalidateBoardRect, { passive: true });
       document.addEventListener('visibilitychange', onVisibilityChange);
       captureEl.addEventListener('lostpointercapture', onLostPointerCapture);
 
       windowDragCleanupRef.current = () => {
-        if (rectRefreshRafId !== null) {
-          window.cancelAnimationFrame(rectRefreshRafId);
-          rectRefreshRafId = null;
+        if (moveRafId !== null) {
+          window.cancelAnimationFrame(moveRafId);
+          moveRafId = null;
         }
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('pointerup', onPointerUp);
@@ -1591,6 +1641,8 @@ export default function BlockBlastScreen({
         window.removeEventListener('blur', onWindowBlur);
         window.removeEventListener('resize', invalidateBoardRect);
         window.removeEventListener('scroll', invalidateBoardRect, true);
+        vv?.removeEventListener('resize', invalidateBoardRect);
+        vv?.removeEventListener('scroll', invalidateBoardRect);
         document.removeEventListener('visibilitychange', onVisibilityChange);
         captureEl.removeEventListener(
           'lostpointercapture',
@@ -1782,15 +1834,39 @@ export default function BlockBlastScreen({
     playSfx('click');
   }, [settings.colorblindMode, updateSettings]);
 
+  const chatGlobalFeed = useMemo<ChatChannelFeed>(
+    () => ({
+      configured: globalChat.configured,
+      connected: globalChat.connected,
+      myPeerId: globalChat.myPeerId,
+      messages: globalChat.messages,
+      rateLimited: globalChat.rateLimited,
+      onSend: globalChat.sendMessage,
+    }),
+    [
+      globalChat.configured,
+      globalChat.connected,
+      globalChat.messages,
+      globalChat.myPeerId,
+      globalChat.rateLimited,
+      globalChat.sendMessage,
+    ],
+  );
+
   const isTrayEmpty = state.tray.every((slot) => slot === null);
   const canReroll =
     state.phase === 'playing' &&
     !state.rerollUsed &&
     !isTrayEmpty &&
     !roomMode?.isCountingDown;
+  const pauseAmbientGpu = dragView !== null || stageTransition !== null;
 
   return (
-    <div className="relative min-h-dvh overflow-x-clip bg-[#120b08] text-[#FFF9F0] selection:bg-amber-300 selection:text-[#2C1B11]">
+    <div
+      className={`relative min-h-dvh overflow-x-clip bg-[#120b08] text-[#FFF9F0] selection:bg-amber-300 selection:text-[#2C1B11]${
+        pauseAmbientGpu ? ' bb-pause-ambient' : ''
+      }`}
+    >
       <StageAmbientBackground
         stageTheme={stageTheme}
         reducedMotion={settings.reducedMotion}
@@ -2629,14 +2705,7 @@ export default function BlockBlastScreen({
         externalOpen={mobileChatOpen}
         onExternalOpenChange={setMobileChatOpen}
         hideMobileTrigger
-        globalFeed={{
-          configured: globalChat.configured,
-          connected: globalChat.connected,
-          myPeerId: globalChat.myPeerId,
-          messages: globalChat.messages,
-          rateLimited: globalChat.rateLimited,
-          onSend: globalChat.sendMessage,
-        }}
+        globalFeed={chatGlobalFeed}
       />
     </div>
   );

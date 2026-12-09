@@ -10,6 +10,8 @@ import {
 export interface PieceMiniGridProps {
   piece: TrayPiece;
   cellSizePx?: number;
+  gapPx?: number;
+  elevated?: boolean;
   colorblindMode?: boolean;
   stageTheme?: BoardStageTheme;
   className?: string;
@@ -22,6 +24,8 @@ export interface PieceMiniGridProps {
 export function PieceMiniGrid({
   piece,
   cellSizePx,
+  gapPx: explicitGapPx,
+  elevated = false,
   colorblindMode = false,
   stageTheme = STAGE_THEMES[0],
   className = '',
@@ -49,13 +53,18 @@ export function PieceMiniGrid({
   }
 
   const maxDim = Math.max(piece.width, piece.height);
-  const gapPx = cellSizePx
-    ? Math.max(2, Math.round(cellSizePx * 0.09))
-    : maxDim <= 2
-      ? 3
-      : 2;
+  const gapPx =
+    explicitGapPx !== undefined
+      ? explicitGapPx
+      : cellSizePx
+        ? Math.max(2, Math.round(cellSizePx * 0.09))
+        : maxDim <= 2
+          ? 3
+          : 2;
   const tilePx = cellSizePx
-    ? Math.max(12, Math.round(cellSizePx - gapPx))
+    ? explicitGapPx !== undefined
+      ? Math.max(12, cellSizePx)
+      : Math.max(12, Math.round(cellSizePx - gapPx))
     : maxDim >= 5
       ? 12
       : maxDim === 4
@@ -85,7 +94,9 @@ export function PieceMiniGrid({
               backgroundColor: token.bgHex,
               borderColor: token.borderHex,
               borderRadius: tilePx >= 28 ? '7px' : '4px',
-              boxShadow: `inset 0 2px 0 ${token.topHex}, inset 0 -2px 0 ${token.shadowHex}, 0 1px 2px rgba(0,0,0,0.45)`,
+              boxShadow: elevated
+                ? `inset 0 2px 0 ${token.topHex}, inset 0 -2px 0 ${token.shadowHex}, 0 8px 14px rgba(0,0,0,0.48)`
+                : `inset 0 2px 0 ${token.topHex}, inset 0 -2px 0 ${token.shadowHex}, 0 1px 2px rgba(0,0,0,0.45)`,
             }}
           >
             {colorblindMode && (
@@ -165,7 +176,7 @@ export const BlockTray = memo(function BlockTray({
             <div
               key={`slot-${idx}`}
               aria-hidden="true"
-              className={`flex h-[84px] items-center justify-center rounded-2xl border-2 opacity-85 shadow-[inset_0_3px_8px_rgba(0,0,0,0.6)] transition-[background-color,border-color,box-shadow] duration-500 sm:h-[clamp(90px,12.5dvh,104px)] ${stageTheme.wellClass}`}
+              className={`flex h-[84px] items-center justify-center rounded-2xl border-2 opacity-85 shadow-[inset_0_3px_8px_rgba(0,0,0,0.6)] sm:h-[clamp(90px,12.5dvh,104px)] ${stageTheme.wellClass}`}
             >
               <span className="h-2.5 w-2.5 rounded-full bg-white/15 shadow-inner" />
             </div>
@@ -217,7 +228,7 @@ export const BlockTray = memo(function BlockTray({
             }}
             className={`bb-drag-handle ${
               isDragging ? 'is-dragging' : ''
-            } relative flex h-[84px] flex-col items-center justify-center overflow-hidden rounded-2xl border-2 p-1.5 transition-[background-color,border-color,box-shadow,opacity,filter] duration-500 motion-safe:transition-[background-color,border-color,box-shadow,opacity,transform,filter] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:opacity-50 sm:h-[clamp(90px,12.5dvh,104px)] sm:p-2 ${
+            } relative flex h-[84px] flex-col items-center justify-center overflow-hidden rounded-2xl border-2 p-1.5 transition-opacity duration-150 motion-safe:transition-[opacity,transform] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:opacity-50 sm:h-[clamp(90px,12.5dvh,104px)] sm:p-2 ${
               stageTheme.traySlotClass
             } ${
               isDragging

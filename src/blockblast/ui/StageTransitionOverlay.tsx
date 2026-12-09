@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Crown, Sparkles } from 'lucide-react';
 import {
   getStageScoreMultiplier,
@@ -50,7 +51,7 @@ function getPortalBackground(theme: BoardStageTheme): string {
  * Non-blocking (~1.15s) elemental stage-up portal & VIP emblem banner
  * rendered over the 8x8 board on Stage transitions without interrupting drag input.
  */
-export function StageTransitionOverlay({
+export const StageTransitionOverlay = memo(function StageTransitionOverlay({
   transition,
   reducedMotion,
 }: StageTransitionOverlayProps) {
@@ -87,7 +88,6 @@ export function StageTransitionOverlay({
           className={`bb-stage-portal-slash${motionFlagClass} absolute -inset-6`}
           style={{
             background: `linear-gradient(180deg, transparent 44%, #FFFFFF 50%, transparent 56%)`,
-            boxShadow: `0 0 28px ${stageTheme.accentHex}`,
             animationDelay: reducedMotion ? undefined : '70ms',
           }}
         />
@@ -98,7 +98,6 @@ export function StageTransitionOverlay({
         className={`bb-stage-morph-ring${motionFlagClass} absolute inset-0 rounded-[inherit] border-2`}
         style={{
           borderColor: stageTheme.sweepColorHex,
-          boxShadow: `inset 0 0 28px ${stageTheme.accentHex}AA, 0 0 32px ${stageTheme.accentHex}88`,
         }}
       />
 
@@ -155,4 +154,4 @@ export function StageTransitionOverlay({
       </div>
     </div>
   );
-}
+});

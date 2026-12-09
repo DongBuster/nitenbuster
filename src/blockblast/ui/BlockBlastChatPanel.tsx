@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { memo, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Globe, MessageCircle, Send, Users, Wifi, WifiOff, X } from 'lucide-react';
 import { playSfx } from '../../audio/soundEngine.ts';
 import { AnimalAvatar } from '../../components/AnimalAvatar.tsx';
@@ -48,7 +48,7 @@ function formatShortTime(ts: number): string {
  * Shared Realtime Online Chat panel supporting Room Chat + Global Chat tabs,
  * quick-reply chips, spam throttling feedback, and sender Avatar Frames.
  */
-export function BlockBlastChatPanel({
+export const BlockBlastChatPanel = memo(function BlockBlastChatPanel({
   roomFeed = null,
   globalFeed,
   mode = 'embedded',
@@ -361,4 +361,4 @@ export function BlockBlastChatPanel({
       </button>
     </div>
   );
-}
+});
